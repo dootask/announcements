@@ -1,9 +1,10 @@
 node_modules/
-src/node_modules/
-src/.output/
-src/.nitro/
-src/.tanstack/
-src/dist/
+src/frontend/node_modules/
+src/frontend/dist/
+src/backend/_build/
+src/backend/.mooncakes/
+src/packages/*/_build/
+src/packages/*/.mooncakes/
 src/data/
 *.db
 *.db-wal
