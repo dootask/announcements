@@ -10,6 +10,7 @@ import {
   Users,
   X,
 } from 'lucide-react'
+import { AppSelect } from '#/components/AppSelect'
 import { announcementsApi, type AnnouncementSavePayload } from '#/lib/api'
 import { useBackLayer } from '#/lib/back-intercept'
 import {
@@ -310,17 +311,16 @@ export function AnnouncementEditorDrawer({
                 <label className="block text-xs font-medium text-[var(--text-2)] mb-1.5">
                   {t.fieldCategory}
                 </label>
-                <select
+                <AppSelect
+                  variant="field"
                   value={categoryId}
-                  onChange={(e) => setCategoryId(e.target.value)}
-                  className="ann-input"
-                >
-                  {categories.map((cat) => (
-                    <option key={cat.id} value={cat.id}>
-                      {cat.name}
-                    </option>
-                  ))}
-                </select>
+                  onValueChange={setCategoryId}
+                  options={categories.map((cat) => ({
+                    value: cat.id,
+                    label: cat.name,
+                  }))}
+                  aria-label={t.fieldCategory}
+                />
               </div>
               <div>
                 <label className="block text-xs font-medium text-[var(--text-2)] mb-1.5">

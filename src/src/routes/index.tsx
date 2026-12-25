@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { AnnouncementDetailDrawer } from '#/components/AnnouncementDetailDrawer'
 import { AnnouncementEditorDrawer } from '#/components/AnnouncementEditorDrawer'
+import { AppSelect } from '#/components/AppSelect'
 import { ShareModal } from '#/components/ShareModal'
 import { announcementsApi } from '#/lib/api'
 import { confirmAction, showToast, useDooTask } from '#/lib/dootask'
@@ -581,21 +582,23 @@ function AnnouncementsWorkbench() {
               </div>
 
               <div className="flex items-center gap-2">
-                <select
+                <AppSelect
+                  variant="pill"
                   value={categoryFilter}
-                  onChange={(e) => {
-                    setCategoryFilter(e.target.value)
+                  onValueChange={(val) => {
+                    setCategoryFilter(val)
                     setMobileFilterOpen(false)
                   }}
-                  className="ann-input !w-auto !h-8 text-xs"
-                >
-                  <option value="all">{t.allCategories}</option>
-                  {categories.map((cat) => (
-                    <option key={cat.id} value={cat.id}>
-                      {cat.name}
-                    </option>
-                  ))}
-                </select>
+                  options={[
+                    { value: 'all', label: t.allCategories },
+                    ...categories.map((cat) => ({
+                      value: cat.id,
+                      label: cat.name,
+                    })),
+                  ]}
+                  aria-label={t.allCategories}
+                  className="min-w-[112px]"
+                />
 
                 {activeFilterCount > 0 && (
                   <button

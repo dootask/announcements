@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Check, Code2, Copy, ExternalLink, Globe, X } from 'lucide-react'
 import QRCode from 'qrcode'
+import { AppSelect } from '#/components/AppSelect'
 import { announcementsApi } from '#/lib/api'
 import { useBackLayer } from '#/lib/back-intercept'
 import { copyToClipboard, showToast } from '#/lib/dootask'
@@ -228,31 +229,35 @@ export function ShareModal({
                     <div className="text-xs text-[var(--text-2)] mb-1">
                       {t.embedThemeLabel}
                     </div>
-                    <select
+                    <AppSelect
+                      variant="field"
                       value={embedTheme}
-                      onChange={(e) => setEmbedTheme(e.target.value as EmbedTheme)}
-                      className="ann-input"
-                    >
-                      <option value="auto">{t.embedThemeAuto}</option>
-                      <option value="light">{t.embedThemeLight}</option>
-                      <option value="dark">{t.embedThemeDark}</option>
-                    </select>
+                      onValueChange={(val) => setEmbedTheme(val as EmbedTheme)}
+                      options={[
+                        { value: 'auto', label: t.embedThemeAuto },
+                        { value: 'light', label: t.embedThemeLight },
+                        { value: 'dark', label: t.embedThemeDark },
+                      ]}
+                      aria-label={t.embedThemeLabel}
+                    />
                   </div>
                   <div>
                     <div className="text-xs text-[var(--text-2)] mb-1">
                       {t.embedLangLabel}
                     </div>
-                    <select
+                    <AppSelect
+                      variant="field"
                       value={embedLang}
-                      onChange={(e) =>
-                        setEmbedLang(e.target.value as 'zh' | 'en' | '')
+                      onValueChange={(val) =>
+                        setEmbedLang(val as 'zh' | 'en' | '')
                       }
-                      className="ann-input"
-                    >
-                      <option value="">{t.embedLangAuto}</option>
-                      <option value="zh">中文 (zh)</option>
-                      <option value="en">English (en)</option>
-                    </select>
+                      options={[
+                        { value: '', label: t.embedLangAuto },
+                        { value: 'zh', label: '中文 (zh)' },
+                        { value: 'en', label: 'English (en)' },
+                      ]}
+                      aria-label={t.embedLangLabel}
+                    />
                   </div>
                 </div>
 
