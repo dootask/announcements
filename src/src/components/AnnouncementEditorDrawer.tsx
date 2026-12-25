@@ -20,6 +20,7 @@ import {
 import { holdDrawerCapsule } from '#/lib/host-layout'
 import { useI18n } from '#/lib/i18n'
 import { renderMarkdownToSafeHtml } from '#/lib/markdown'
+import { useAnimatedPresence } from '#/lib/use-animated-presence'
 import type {
   Announcement,
   AttachmentRef,
@@ -86,6 +87,7 @@ export function AnnouncementEditorDrawer({
   const [uploading, setUploading] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [manualUserId, setManualUserId] = useState('')
+  const { mounted, state: animState } = useAnimatedPresence(open, 200)
 
   useBackLayer(open, onClose)
 
@@ -139,7 +141,7 @@ export function AnnouncementEditorDrawer({
     [contentMd],
   )
 
-  if (!open) return null
+  if (!mounted) return null
 
   const toggleDept = (deptId: number) => {
     setScopeDeptIds((prev) =>
@@ -259,14 +261,15 @@ export function AnnouncementEditorDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex justify-end"
-      style={{ backgroundColor: 'var(--mask)' }}
+      data-state={animState}
+      className="ann-backdrop fixed inset-0 z-40 flex justify-end"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
-        className="w-full md:max-w-2xl h-full bg-[var(--canvas)] shadow-[var(--drawer-shadow)] flex flex-col overflow-hidden"
+        data-state={animState}
+        className="ann-drawer-panel w-full md:max-w-2xl h-full bg-[var(--canvas)] shadow-[var(--drawer-shadow)] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Drawer Header: close button on left, capsule space on right */}

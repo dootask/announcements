@@ -260,16 +260,16 @@ function AnnouncementsWorkbench() {
       {/* Immersive Top Bar aligned to host capsule */}
       <header className="ann-app-header bg-transparent">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="w-7 h-7 rounded-lg bg-[var(--brand)] text-white flex items-center justify-center shrink-0">
+          <div className="h-7 w-7 rounded-lg bg-primary text-primary-foreground inline-flex items-center justify-center shrink-0">
             <Megaphone className="w-4 h-4" />
           </div>
-          <h1 className="text-[15px] md:text-base font-bold truncate">
+          <h1 className="text-[15px] font-semibold tracking-tight text-foreground truncate">
             {t.appTitle}
           </h1>
         </div>
 
         {/* Desktop Tabs */}
-        <nav className="hidden md:flex items-center gap-1 ml-3 p-0.5 rounded-xl bg-[var(--fill)]">
+        <nav className="hidden md:inline-flex items-center gap-0.5 ml-3 rounded-xl bg-muted/80 p-0.5 border border-border/40">
           {(
             [
               { id: 'board', label: t.tabBoard },
@@ -281,15 +281,15 @@ function AnnouncementsWorkbench() {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`h-7 px-3 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 ${
+              className={`inline-flex items-center justify-center gap-1.5 h-[28px] px-3 rounded-[10px] text-[13px] font-medium transition-all duration-150 whitespace-nowrap ${
                 activeTab === tab.id
-                  ? 'bg-[var(--segment)] text-[var(--text)] shadow-[var(--segment-shadow)]'
-                  : 'text-[var(--text-2)] ann-hover-fill'
+                  ? 'bg-background text-foreground shadow-xs font-semibold'
+                  : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              {tab.label}
+              <span>{tab.label}</span>
               {tab.id === 'board' && unreadRequiredCount > 0 && (
-                <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--danger)] text-white text-[10px] font-semibold inline-flex items-center justify-center">
+                <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--danger)] text-white text-[11px] font-semibold leading-none tabular-nums shrink-0">
                   {unreadRequiredCount}
                 </span>
               )}
@@ -318,16 +318,16 @@ function AnnouncementsWorkbench() {
             setEditingAnnouncement(null)
             setEditorOpen(true)
           }}
-          className="ann-header-btn px-3 rounded-lg bg-[var(--brand)] text-white text-xs font-medium flex items-center gap-1.5 shrink-0 ann-hover-primary"
+          className="h-[var(--capsule-height,30px)] md:h-8 px-3.5 rounded-full bg-primary text-primary-foreground text-[13px] font-medium inline-flex items-center justify-center gap-1.5 shrink-0 ann-hover-primary whitespace-nowrap"
         >
-          <Plus className="w-3.5 h-3.5" />
+          <Plus className="w-3.5 h-3.5 shrink-0" />
           <span>{t.newAnnouncement}</span>
         </button>
       </header>
 
       {/* Mobile Tabs Row */}
-      <div className="md:hidden px-4 pb-2 flex items-center gap-1.5">
-        <div className="flex-1 grid grid-cols-3 gap-1 p-0.5 rounded-xl bg-[var(--fill)]">
+      <div className="md:hidden px-4 pt-2.5 pb-1 flex items-center">
+        <div className="w-full inline-flex items-center gap-0.5 rounded-xl bg-muted/80 p-0.5 border border-border/40">
           {(
             [
               { id: 'board', label: t.tabBoard },
@@ -339,15 +339,15 @@ function AnnouncementsWorkbench() {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`h-8 px-2 rounded-lg text-xs font-medium truncate flex items-center justify-center gap-1 ${
+              className={`flex-1 inline-flex items-center justify-center gap-1.5 h-[28px] px-2 rounded-[10px] text-[13px] font-medium transition-all duration-150 whitespace-nowrap ${
                 activeTab === tab.id
-                  ? 'bg-[var(--segment)] text-[var(--text)] shadow-[var(--segment-shadow)]'
-                  : 'text-[var(--text-2)]'
+                  ? 'bg-background text-foreground shadow-xs font-semibold'
+                  : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               <span className="truncate">{tab.label}</span>
               {tab.id === 'board' && unreadRequiredCount > 0 && (
-                <span className="min-w-[16px] h-[16px] px-1 rounded-full bg-[var(--danger)] text-white text-[10px] font-semibold inline-flex items-center justify-center shrink-0">
+                <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--danger)] text-white text-[11px] font-semibold leading-none tabular-nums shrink-0">
                   {unreadRequiredCount}
                 </span>
               )}
@@ -357,7 +357,7 @@ function AnnouncementsWorkbench() {
       </div>
 
       {/* Main Content */}
-      <main className="flex-1 px-4 md:px-6 pb-6 ann-safe-bottom max-w-6xl w-full mx-auto space-y-3">
+      <main className="flex-1 px-4 md:px-6 pt-3 pb-6 ann-safe-bottom max-w-6xl w-full mx-auto space-y-3">
         {activeTab === 'settings' ? (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* Categories management */}
@@ -536,7 +536,7 @@ function AnnouncementsWorkbench() {
                 <Filter className="w-3.5 h-3.5" />
                 <span>{t.filterBtn}</span>
                 {activeFilterCount > 0 && (
-                  <span className="px-1.5 py-0.2 rounded-full bg-[var(--brand)] text-white text-[10px]">
+                  <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--brand)] text-white text-[11px] font-semibold leading-none tabular-nums shrink-0">
                     {activeFilterCount}
                   </span>
                 )}
@@ -558,7 +558,7 @@ function AnnouncementsWorkbench() {
                       setStatusFilter(pill.id)
                       setMobileFilterOpen(false)
                     }}
-                    className={`h-7 px-2.5 rounded-full text-xs font-medium transition-colors inline-flex items-center gap-1 ${
+                    className={`h-7 px-2.5 rounded-full text-xs font-medium transition-colors inline-flex items-center justify-center gap-1.5 ${
                       statusFilter === pill.id
                         ? 'bg-[var(--brand)] text-white'
                         : 'bg-[var(--fill)] text-[var(--text-2)] ann-hover-fill'
@@ -567,7 +567,7 @@ function AnnouncementsWorkbench() {
                     <span>{pill.label}</span>
                     {pill.badge !== undefined && pill.badge > 0 && (
                       <span
-                        className={`px-1.5 rounded-full text-[10px] font-semibold ${
+                        className={`inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[11px] font-semibold leading-none tabular-nums shrink-0 ${
                           statusFilter === pill.id
                             ? 'bg-white/25 text-white'
                             : 'bg-[var(--danger)] text-white'

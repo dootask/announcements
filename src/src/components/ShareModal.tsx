@@ -10,6 +10,7 @@ import {
   type EmbedTheme,
 } from '#/lib/embed'
 import { useI18n } from '#/lib/i18n'
+import { useAnimatedPresence } from '#/lib/use-animated-presence'
 import type { Announcement } from '#/lib/types'
 
 interface ShareModalProps {
@@ -32,18 +33,29 @@ export function ShareModal({
   const [embedLang, setEmbedLang] = useState<'zh' | 'en' | ''>('')
   const [qrDataUrl, setQrDataUrl] = useState('')
   const [copiedKey, setCopiedKey] = useState<'link' | 'code' | null>(null)
+  const [renderedAnn, setRenderedAnn] = useState<Announcement | null>(announcement)
+
+  const { mounted, state: animState } = useAnimatedPresence(
+    open && Boolean(announcement),
+    180,
+  )
+
+  useEffect(() => {
+    if (announcement) setRenderedAnn(announcement)
+  }, [announcement])
 
   useBackLayer(open, onClose)
 
+  const activeAnn = announcement ?? renderedAnn
   const origin =
     typeof window !== 'undefined' ? window.location.origin : 'https://dootask.local'
   const publicUrl =
-    announcement?.publicEnabled && announcement.publicToken
-      ? buildPublicUrl(origin, announcement.publicToken)
+    activeAnn?.publicEnabled && activeAnn.publicToken
+      ? buildPublicUrl(origin, activeAnn.publicToken)
       : ''
   const iframeCode =
-    announcement?.publicEnabled && announcement.publicToken
-      ? buildEmbedIframeCode(origin, announcement.publicToken, {
+    activeAnn?.publicEnabled && activeAnn.publicToken
+      ? buildEmbedIframeCode(origin, activeAnn.publicToken, {
           hideHeader,
           theme: embedTheme,
           lang: embedLang,
@@ -66,13 +78,13 @@ export function ShareModal({
     }
   }, [open, publicUrl])
 
-  if (!open || !announcement) return null
+  if (!mounted || !activeAnn) return null
 
   const togglePublic = async () => {
     setSaving(true)
     try {
-      const res = await announcementsApi.updateAnnouncement(announcement.id, {
-        publicEnabled: !announcement.publicEnabled,
+      const res = await announcementsApi.updateAnnouncement(activeAnn.id, {
+        publicEnabled: !activeAnn.publicEnabled,
       })
       onUpdated(res.announcement)
     } catch (e) {
@@ -93,9 +105,9 @@ export function ShareModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      data-state={animState}
+      className="ann-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
       style={{
-        backgroundColor: 'var(--mask)',
         paddingTop: 'calc(16px + var(--overlay-top))',
         paddingBottom: 'calc(16px + var(--safe-bottom))',
       }}
@@ -104,7 +116,8 @@ export function ShareModal({
       <div
         role="dialog"
         aria-modal="true"
-        className="w-full max-w-lg rounded-2xl bg-[var(--overlay)] shadow-[var(--overlay-shadow)] flex flex-col overflow-hidden"
+        data-state={animState}
+        className="ann-modal-panel w-full max-w-lg rounded-2xl bg-[var(--overlay)] shadow-[var(--overlay-shadow)] flex flex-col overflow-hidden"
         style={{
           maxHeight: 'calc(100dvh - 2rem - var(--overlay-top) - var(--safe-bottom))',
         }}
@@ -137,13 +150,13 @@ export function ShareModal({
               type="button"
               role="switch"
               disabled={saving}
-              aria-checked={announcement.publicEnabled}
+              aria-checked={activeAnn.publicEnabled}
               onClick={togglePublic}
               className="ann-switch mt-0.5"
             />
           </div>
 
-          {announcement.publicEnabled && announcement.publicToken && (
+          {activeAnn.publicEnabled && activeAnn.publicToken && (
             <>
               {/* Public URL + QR */}
               <div className="space-y-2">
@@ -186,7 +199,7 @@ export function ShareModal({
                       className="w-24 h-24 rounded-lg bg-white p-1.5 border border-[var(--separator)]"
                     />
                     <div className="text-xs text-[var(--text-2)] leading-relaxed">
-                      {announcement.title}
+                      {activeAnn.title}
                     </div>
                   </div>
                 )}

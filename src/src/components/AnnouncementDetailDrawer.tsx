@@ -29,6 +29,7 @@ import {
 import { holdDrawerCapsule } from '#/lib/host-layout'
 import { useI18n } from '#/lib/i18n'
 import { renderMarkdownToSafeHtml } from '#/lib/markdown'
+import { useAnimatedPresence } from '#/lib/use-animated-presence'
 import type {
   Announcement,
   AuthUser,
@@ -89,6 +90,7 @@ export function AnnouncementDetailDrawer({
   const [postingComment, setPostingComment] = useState(false)
 
   const open = Boolean(announcementId)
+  const { mounted, state: animState } = useAnimatedPresence(open, 200)
   useBackLayer(open, onClose)
 
   useEffect(() => {
@@ -115,7 +117,6 @@ export function AnnouncementDetailDrawer({
 
   useEffect(() => {
     if (!announcementId) {
-      setAnnouncement(null)
       return
     }
     setActiveTab('content')
@@ -127,7 +128,7 @@ export function AnnouncementDetailDrawer({
     [announcement?.contentMd],
   )
 
-  if (!open) return null
+  if (!mounted) return null
 
   const handleAck = async () => {
     if (!announcement) return
@@ -267,14 +268,15 @@ export function AnnouncementDetailDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex justify-end"
-      style={{ backgroundColor: 'var(--mask)' }}
+      data-state={animState}
+      className="ann-backdrop fixed inset-0 z-40 flex justify-end"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
-        className="w-full md:max-w-3xl h-full bg-[var(--canvas)] shadow-[var(--drawer-shadow)] flex flex-col overflow-hidden relative"
+        data-state={animState}
+        className="ann-drawer-panel w-full md:max-w-3xl h-full bg-[var(--canvas)] shadow-[var(--drawer-shadow)] flex flex-col overflow-hidden relative"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -344,7 +346,7 @@ export function AnnouncementDetailDrawer({
                 <Users className="w-3.5 h-3.5" />
                 {t.detailTabReceipts}
                 {receiptStats && (
-                  <span className="text-[11px] px-1.5 py-0.2 rounded-full bg-[var(--primary-soft)] text-[var(--primary-text)]">
+                  <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary-text)] text-[11px] font-semibold leading-none tabular-nums shrink-0">
                     {receiptStats.completionRate}%
                   </span>
                 )}
