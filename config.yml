@@ -1,0 +1,18 @@
+name:
+  en: Announcements
+  zh: 企业公告与必达回执
+description:
+  en: Enterprise announcements with organization-tree targeting, scheduled publishing, mandatory read receipts, menu badge sync, bot notifications, one-click unread nudge, and public iframe embed mode.
+  zh: 企业公告与必达回执系统，支持按 DooTask 组织树精准下发、定时发布与自动过期、必读回执与未读角标同步、机器人推送与一键催办，以及对外公开只读页与 iframe 嵌入。
+author: kuaifan
+website: https://www.dootask.com/
+github: https://github.com/dootask/announcements
+tags:
+  - 公告
+  - 通知
+  - 回执
+  - announcements
+  - notice
+categories:
+  - collaboration
+  - management

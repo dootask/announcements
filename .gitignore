@@ -1,0 +1,12 @@
+node_modules/
+src/node_modules/
+src/.output/
+src/.nitro/
+src/.tanstack/
+src/dist/
+src/data/
+*.db
+*.db-wal
+*.db-shm
+.DS_Store
+*.log
