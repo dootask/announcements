@@ -326,7 +326,7 @@ function AnnouncementsWorkbench() {
       </header>
 
       {/* Mobile Tabs Row */}
-      <div className="md:hidden px-4 pt-2.5 pb-1 flex items-center">
+      <div className="md:hidden px-4 pb-2 flex items-center bg-transparent">
         <div className="w-full inline-flex items-center gap-0.5 rounded-xl bg-muted/80 p-0.5 border border-border/40">
           {(
             [
@@ -357,7 +357,7 @@ function AnnouncementsWorkbench() {
       </div>
 
       {/* Main Content */}
-      <main className="flex-1 px-4 md:px-6 pt-3 pb-6 ann-safe-bottom max-w-6xl w-full mx-auto space-y-3">
+      <main className="flex-1 px-4 md:px-6 pb-6 ann-safe-bottom max-w-6xl w-full mx-auto space-y-3">
         {activeTab === 'settings' ? (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* Categories management */}
