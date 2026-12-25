@@ -1,10 +1,7 @@
-# Changelog
+## Added
 
-## 0.1.0
-
-- Initial release of Enterprise Announcements & Read Receipts (`announcements`) for DooTask.
-- Announcement board with pinned-first sorting, status/category/keyword filtering, and custom categories.
-- Organization-tree targeting (all members, selected departments with sub-departments, selected users).
-- Markdown editor with live preview, safe attachment upload/download, watermark toggle, comments toggle, scheduled publishing, and auto-expiration.
-- Mandatory read receipts with real-time `setAppBadge` menu badge sync (`badge_clear_on_open: false`), bot push cards with `.open-micro-app` deep links, and one-click unread nudge with cooldown.
-- Public read-only share links (`/apps/announcements/p/<token>`) with `iframe` embed mode (`?embed=1&hideHeader=1&theme=&lang=`) and `ResizeObserver` height sync.
+- Initial release of the Announcements plugin with company-wide, department-tree (including sub-departments), and user-targeted publishing.
+- Pinned priority ordering, multi-status and category filters, custom categories, Markdown preview, secure attachments, watermark toggle, comments toggle, scheduled publishing, and auto-expiration.
+- Mandatory read receipts with persistent menu badge synchronization, bot notification cards with deep-link navigation, and one-click unread nudging with cooldown protection.
+- Public read-only share links and standard `iframe` embed mode (transparent backdrop, `ResizeObserver` height sync, and matching `color-scheme` snippet generator).
+- Unified borderless immersive header with smooth drawer and modal enter/exit transitions.
