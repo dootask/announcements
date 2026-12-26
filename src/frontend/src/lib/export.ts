@@ -1,4 +1,3 @@
-import * as XLSX from 'xlsx'
 import type { Announcement, ReceiptStats } from '@/lib/types'
 
 function displayWidth(val: unknown): number {
@@ -49,10 +48,11 @@ function utf8ToBase64(text: string): string {
  * - 工作表 1「回执明细」：已签收 / 已读未签收 / 未读成员明细
  * - 工作表 2「统计汇总」：公告概况与完成率汇总
  */
-export function buildReceiptsXlsxBase64(
+export async function buildReceiptsXlsxBase64(
   announcement: Announcement,
   stats: ReceiptStats,
-): string {
+): Promise<string> {
+  const XLSX = await import('xlsx')
   const detailAoa: Array<Array<string | number>> = [
     ['用户ID', '成员姓名', '状态', '首次阅读时间', '回执签收时间'],
   ]

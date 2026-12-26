@@ -192,7 +192,7 @@ async fn with_test_server(
     dootask_server: "http://127.0.0.1:1",
     app_id: "announcements",
     app_secret: "",
-    version: "0.2.0",
+    version: @announcements_server.APP_VERSION,
     admin_user_ids: [1],
     default_nudge_cooldown_minutes: 30,
     skip_seed,
@@ -490,7 +490,7 @@ async test "in-place upgrade compatibility with legacy v0.1.0 SQLite schema and 
     dootask_server: "http://127.0.0.1:1",
     app_id: "announcements",
     app_secret: "",
-    version: "0.2.0",
+    version: @announcements_server.APP_VERSION,
     admin_user_ids: [1],
     default_nudge_cooldown_minutes: 30,
     skip_seed: false,
@@ -993,5 +993,54 @@ async test "pinned priority ordering via API and bot card markdown" {
     )
     assert_true(card.contains("**【企业公告】置顶公告**"))
     assert_true(card.contains("data-app-key=\"home\""))
+  })
+}
+
+///|
+async test "static SPA serves pre-compressed .br and .gz with Vary header" {
+  with_test_server(run=(app, base_url, _sent, _badges) => {
+    let sdir = app.config.static_dir
+    @fs.write_file("\{sdir}/assets/main.js.br", @utf8.encode("fake-br-payload"))
+    let valid_gz = Bytes::from_array([
+      b'\x1f', b'\x8b', b'\x08', b'\x00', b'\x00', b'\x00', b'\x00', b'\x00', b'\x00',
+      b'\x03', b'\x4b', b'\xce', b'\xcf', b'\x2b', b'\xce', b'\xcf', b'\x49', b'\xd5',
+      b'\xcb', b'\xc9', b'\x4f', b'\xd7', b'\x50', b'\x4f', b'\xcc', b'\xcb', b'\xcb',
+      b'\x2f', b'\xcd', b'\x4b', b'\x4e', b'\xcd', b'\x4d', b'\xcd', b'\x2b', b'\x29',
+      b'\x56', b'\xd7', b'\xb4', b'\x06', b'\x00', b'\x22', b'\x17', b'\x6e', b'\xc1',
+      b'\x1d', b'\x00', b'\x00', b'\x00',
+    ])
+    @fs.write_file("\{sdir}/assets/main.js.gz", valid_gz)
+
+    let br_hdrs : Map[@http.CaseInsensitiveString, String] = Map([])
+    br_hdrs[@http.CaseInsensitiveString("Accept-Encoding")] = "gzip, deflate, br"
+    let (r_br, b_br) = @http.get(
+      "\{base_url}/assets/main.js",
+      headers=br_hdrs,
+    )
+    assert_eq(r_br.code, 200)
+    assert_eq(r_br.headers.get("content-encoding"), Some("br"))
+    assert_eq(r_br.headers.get("vary"), Some("Accept-Encoding"))
+    assert_eq(b_br.text(), "fake-br-payload")
+
+    let gz_hdrs : Map[@http.CaseInsensitiveString, String] = Map([])
+    gz_hdrs[@http.CaseInsensitiveString("Accept-Encoding")] = "gzip, deflate"
+    let (r_gz, b_gz) = @http.get(
+      "\{base_url}/assets/main.js",
+      headers=gz_hdrs,
+    )
+    assert_eq(r_gz.code, 200)
+    assert_eq(r_gz.headers.get("content-encoding"), Some("gzip"))
+    assert_eq(r_gz.headers.get("vary"), Some("Accept-Encoding"))
+    assert_eq(b_gz.binary(), valid_gz)
+
+    let id_hdrs : Map[@http.CaseInsensitiveString, String] = Map([])
+    id_hdrs[@http.CaseInsensitiveString("Accept-Encoding")] = "identity"
+    let (r_plain, b_plain) = @http.get(
+      "\{base_url}/assets/main.js",
+      headers=id_hdrs,
+    )
+    assert_eq(r_plain.code, 200)
+    assert_true(r_plain.headers.get("content-encoding") is None)
+    assert_eq(b_plain.text(), "console.log('announcements');")
   })
 }

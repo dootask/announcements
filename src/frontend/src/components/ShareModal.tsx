@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { Check, Code2, Copy, ExternalLink, Globe, Link2, X } from 'lucide-react'
-import QRCode from 'qrcode'
 import { AppSelect } from '@/components/AppSelect'
 import { announcementsApi } from '@/lib/api'
 import { useBackLayer } from '@/lib/back-intercept'
@@ -80,7 +79,11 @@ export function ShareModal({
       return
     }
     let cancelled = false
-    QRCode.toDataURL(publicUrl, { width: 176, margin: 1 })
+    void import('qrcode')
+      .then((mod) => {
+        const QRCode = mod.default ?? mod
+        return QRCode.toDataURL(publicUrl, { width: 176, margin: 1 })
+      })
       .then((url) => {
         if (!cancelled) setQrDataUrl(url)
       })

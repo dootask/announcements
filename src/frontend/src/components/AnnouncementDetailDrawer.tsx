@@ -241,7 +241,7 @@ export function AnnouncementDetailDrawer({
       const filename = `${safeTitle || announcement.id}-回执统计.${isCsv ? 'csv' : 'xlsx'}`
       const contentBase64 = isCsv
         ? buildReceiptsCsvBase64(receiptStats)
-        : buildReceiptsXlsxBase64(announcement, receiptStats)
+        : await buildReceiptsXlsxBase64(announcement, receiptStats)
       const mime = isCsv
         ? 'text/csv; charset=utf-8'
         : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'

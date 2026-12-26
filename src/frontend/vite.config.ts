@@ -31,10 +31,18 @@ export default defineConfig({
     sourcemap: false,
     rollupOptions: {
       output: {
-        manualChunks: {
-          vendor: ['react', 'react-dom', 'radix-ui', 'lucide-react', 'sonner'],
-          xlsx: ['xlsx'],
-          qrcode: ['qrcode'],
+        manualChunks(id) {
+          if (
+            id.includes('node_modules/react/') ||
+            id.includes('node_modules/react-dom/') ||
+            id.includes('node_modules/scheduler/') ||
+            id.includes('node_modules/radix-ui/') ||
+            id.includes('node_modules/@radix-ui/') ||
+            id.includes('node_modules/lucide-react/') ||
+            id.includes('node_modules/sonner/')
+          ) {
+            return 'vendor'
+          }
         },
       },
     },

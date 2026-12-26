@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import {
   Check,
   CheckCircle2,
@@ -11,16 +19,11 @@ import {
   Pin,
   Plus,
   Search,
-  SlidersHorizontal,
-  Trash2,
   Users,
 } from 'lucide-react'
-import { AnnouncementDetailDrawer } from '@/components/AnnouncementDetailDrawer'
-import { AnnouncementEditorDrawer } from '@/components/AnnouncementEditorDrawer'
 import { AppSelect } from '@/components/AppSelect'
-import { ShareModal } from '@/components/ShareModal'
 import { announcementsApi } from '@/lib/api'
-import { confirmAction, showToast, useDooTask } from '@/lib/dootask'
+import { getAppTokenSafe, showToast } from '@/lib/dootask'
 import { useI18n } from '@/lib/i18n'
 import type {
   Announcement,
@@ -31,16 +34,28 @@ import type {
   PluginSettings,
 } from '@/lib/types'
 
-type MainTab = 'board' | 'mine' | 'settings'
+const AnnouncementDetailDrawer = lazy(() =>
+  import('@/components/AnnouncementDetailDrawer').then((m) => ({
+    default: m.AnnouncementDetailDrawer,
+  })),
+)
+const AnnouncementEditorDrawer = lazy(() =>
+  import('@/components/AnnouncementEditorDrawer').then((m) => ({
+    default: m.AnnouncementEditorDrawer,
+  })),
+)
+const ShareModal = lazy(() =>
+  import('@/components/ShareModal').then((m) => ({
+    default: m.ShareModal,
+  })),
+)
+const SettingsPanel = lazy(() =>
+  import('@/components/SettingsPanel').then((m) => ({
+    default: m.SettingsPanel,
+  })),
+)
 
-const CATEGORY_COLORS = [
-  '#84c56a',
-  '#2f7ae5',
-  '#f5a524',
-  '#f04a4a',
-  '#7c5dfa',
-  '#14b8a6',
-]
+type MainTab = 'board' | 'mine' | 'settings'
 
 function formatShortDate(iso: string | null | undefined): string {
   if (!iso) return ''
@@ -55,7 +70,6 @@ function formatShortDate(iso: string | null | undefined): string {
 }
 
 export function AnnouncementsWorkbench() {
-  const { status: hostStatus } = useDooTask()
   const { t } = useI18n()
 
   const [activeTab, setActiveTab] = useState<MainTab>('board')
@@ -77,18 +91,37 @@ export function AnnouncementsWorkbench() {
   const [keyword, setKeyword] = useState('')
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false)
 
-  // Drawers & Modals
+  // Drawers & Modals (lazy-mounted on first activation to keep first-screen bundle lean while preserving exit transitions)
   const [detailId, setDetailId] = useState<string | null>(null)
+  const [detailActivated, setDetailActivated] = useState(false)
   const [editorOpen, setEditorOpen] = useState(false)
+  const [editorActivated, setEditorActivated] = useState(false)
   const [editingAnnouncement, setEditingAnnouncement] =
     useState<Announcement | null>(null)
   const [shareAnnouncement, setShareAnnouncement] =
     useState<Announcement | null>(null)
+  const [shareActivated, setShareActivated] = useState(false)
 
-  // Categories & Settings form state
-  const [newCatName, setNewCatName] = useState('')
-  const [newCatColor, setNewCatColor] = useState(CATEGORY_COLORS[0])
-  const [savingSettings, setSavingSettings] = useState(false)
+  const listReqSeqRef = useRef(0)
+  const didInitFilterRef = useRef(false)
+  const prevKeywordRef = useRef(keyword)
+  const departmentsLoadedRef = useRef(false)
+
+  const openDetail = useCallback((id: string) => {
+    setDetailActivated(true)
+    setDetailId(id)
+  }, [])
+
+  const openEditor = useCallback((ann: Announcement | null) => {
+    setEditorActivated(true)
+    setEditingAnnouncement(ann)
+    setEditorOpen(true)
+  }, [])
+
+  const openShare = useCallback((ann: Announcement) => {
+    setShareActivated(true)
+    setShareAnnouncement(ann)
+  }, [])
 
   // 消费机器人卡片深链 ?announcementId=... 并清理 URL 参数
   useEffect(() => {
@@ -96,31 +129,69 @@ export function AnnouncementsWorkbench() {
     const url = new URL(window.location.href)
     const targetId = url.searchParams.get('announcementId')
     if (targetId) {
-      setDetailId(targetId)
+      openDetail(targetId)
       url.searchParams.delete('announcementId')
       window.history.replaceState(null, '', url.pathname + url.search + url.hash)
     }
-  }, [])
+  }, [openDetail])
 
-  const loadBootstrap = useCallback(async () => {
-    try {
-      const [meRes, catRes, deptRes] = await Promise.all([
-        announcementsApi.getMe(),
-        announcementsApi.listCategories(),
-        announcementsApi.listDepartments().catch(() => ({ departments: [] })),
-      ])
-      setUser(meRes.user)
-      setUnreadRequiredCount(meRes.unreadRequiredCount)
-      setSettings(meRes.settings)
-      setCategories(catRes.categories)
-      setDepartments(deptRes.departments)
-    } catch (e) {
-      await showToast('error', (e as Error).message)
+  // 启动去瀑布流：获取一次 appToken 后并行拉取 /api/me、分类与首屏公告列表
+  useEffect(() => {
+    let cancelled = false
+    async function boot() {
+      const seq = ++listReqSeqRef.current
+      try {
+        await getAppTokenSafe()
+        const [meRes, catRes, listRes] = await Promise.all([
+          announcementsApi.getMe(),
+          announcementsApi.listCategories(),
+          announcementsApi.listAnnouncements({
+            tab: 'board',
+            status: 'all',
+            categoryId: 'all',
+            keyword: '',
+          }),
+        ])
+        if (cancelled) return
+        setUser(meRes.user)
+        setSettings(meRes.settings)
+        setCategories(catRes.categories)
+        if (listReqSeqRef.current === seq) {
+          setItems(listRes.items)
+          setUnreadRequiredCount(listRes.unreadRequiredCount)
+          setHasLoaded(true)
+          setLoading(false)
+        } else {
+          setUnreadRequiredCount(meRes.unreadRequiredCount)
+        }
+      } catch (e) {
+        if (!cancelled) {
+          setLoading(false)
+          await showToast('error', (e as Error).message)
+        }
+      }
+    }
+    void boot()
+    return () => {
+      cancelled = true
     }
   }, [])
 
+  // 仅在首次打开编辑器时按需加载组织部门列表，避免首屏多余请求
+  useEffect(() => {
+    if (!editorOpen || departmentsLoadedRef.current) return
+    departmentsLoadedRef.current = true
+    announcementsApi
+      .listDepartments()
+      .then((res) => setDepartments(res.departments))
+      .catch(() => {
+        departmentsLoadedRef.current = false
+      })
+  }, [editorOpen])
+
   const loadList = useCallback(async () => {
     if (activeTab === 'settings') return
+    const seq = ++listReqSeqRef.current
     setLoading(true)
     try {
       const res = await announcementsApi.listAnnouncements({
@@ -129,29 +200,39 @@ export function AnnouncementsWorkbench() {
         categoryId: categoryFilter,
         keyword,
       })
+      if (listReqSeqRef.current !== seq) return
       setItems(res.items)
       setUnreadRequiredCount(res.unreadRequiredCount)
       setHasLoaded(true)
     } catch (e) {
-      await showToast('error', (e as Error).message)
+      if (listReqSeqRef.current === seq) {
+        await showToast('error', (e as Error).message)
+      }
     } finally {
-      setLoading(false)
+      if (listReqSeqRef.current === seq) {
+        setLoading(false)
+      }
     }
   }, [activeTab, statusFilter, categoryFilter, keyword])
 
   useEffect(() => {
-    if (hostStatus === 'loading') return
-    void loadBootstrap()
-  }, [hostStatus, loadBootstrap])
-
-  useEffect(() => {
-    if (hostStatus === 'loading') return
+    if (!didInitFilterRef.current) {
+      didInitFilterRef.current = true
+      prevKeywordRef.current = keyword
+      return
+    }
+    const keywordChanged = prevKeywordRef.current !== keyword
+    prevKeywordRef.current = keyword
     if (activeTab === 'settings') return
+    if (!keywordChanged) {
+      void loadList()
+      return
+    }
     const timer = setTimeout(() => {
       void loadList()
-    }, 100)
+    }, 150)
     return () => clearTimeout(timer)
-  }, [hostStatus, activeTab, loadList])
+  }, [activeTab, loadList, keyword])
 
   const activeFilterCount = useMemo(() => {
     let c = 0
@@ -225,52 +306,6 @@ export function AnnouncementsWorkbench() {
     return `${t.scopeUsers} (${item.scopeUserIds.length})`
   }
 
-  const handleCreateCategory = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!newCatName.trim()) return
-    try {
-      const res = await announcementsApi.createCategory({
-        name: newCatName.trim(),
-        color: newCatColor,
-      })
-      setCategories((prev) => [...prev, res.category])
-      setNewCatName('')
-      await showToast('success', '分类已新增')
-    } catch (err) {
-      await showToast('error', (err as Error).message)
-    }
-  }
-
-  const handleDeleteCategory = async (cat: Category) => {
-    const ok = await confirmAction({
-      title: `删除分类「${cat.name}」`,
-      content: '删除后该分类下的公告将自动归入默认分类，是否继续？',
-      okType: 'danger',
-    })
-    if (!ok) return
-    try {
-      await announcementsApi.deleteCategory(cat.id)
-      setCategories((prev) => prev.filter((c) => c.id !== cat.id))
-      await showToast('success', '分类已删除')
-    } catch (err) {
-      await showToast('error', (err as Error).message)
-    }
-  }
-
-  const handleSaveSettings = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setSavingSettings(true)
-    try {
-      const res = await announcementsApi.updateSettings(settings)
-      setSettings(res.settings)
-      await showToast('success', '设置已保存')
-    } catch (err) {
-      await showToast('error', (err as Error).message)
-    } finally {
-      setSavingSettings(false)
-    }
-  }
-
   return (
     <div className="min-h-screen w-full flex flex-col bg-transparent text-[var(--text)] overflow-x-hidden">
       {/* Immersive Transparent Borderless Top Bar aligned to host capsule */}
@@ -330,10 +365,7 @@ export function AnnouncementsWorkbench() {
 
         <button
           type="button"
-          onClick={() => {
-            setEditingAnnouncement(null)
-            setEditorOpen(true)
-          }}
+          onClick={() => openEditor(null)}
           className="h-[var(--capsule-height,30px)] md:h-8 px-3.5 rounded-full bg-primary text-primary-foreground text-[13px] font-medium inline-flex items-center justify-center gap-1.5 shrink-0 ann-hover-primary whitespace-nowrap"
         >
           <Plus className="w-3.5 h-3.5 shrink-0" />
@@ -375,160 +407,30 @@ export function AnnouncementsWorkbench() {
       {/* Main Content: mobile pt-0 (12px from header/tabs), desktop md:pt-4 (16px from header.bottom) */}
       <main className="flex-1 w-full flex flex-col gap-3 px-4 pt-0 pb-6 md:px-6 md:pt-4 ann-safe-bottom">
         {activeTab === 'settings' ? (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {/* Categories management */}
-            <section className="rounded-2xl bg-[var(--block)] p-5 space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold">{t.categoriesTitle}</h2>
-                {!user?.isAdmin && (
-                  <span className="text-xs text-[var(--text-3)]">
-                    {t.adminOnlyHint}
-                  </span>
-                )}
-              </div>
-
-              {user?.isAdmin && (
-                <form
-                  onSubmit={handleCreateCategory}
-                  className="flex flex-wrap items-center gap-2"
-                >
-                  <input
-                    value={newCatName}
-                    onChange={(e) => setNewCatName(e.target.value)}
-                    placeholder={t.categoryNamePlaceholder}
-                    maxLength={40}
-                    className="ann-input flex-1 min-w-[140px]"
-                  />
-                  <div className="flex items-center gap-1">
-                    {CATEGORY_COLORS.map((c) => (
-                      <button
-                        key={c}
-                        type="button"
-                        onClick={() => setNewCatColor(c)}
-                        className={`w-6 h-6 rounded-full transition-transform ${
-                          newCatColor === c
-                            ? 'scale-110 ring-2 ring-offset-2 ring-[var(--text-3)]'
-                            : ''
-                        }`}
-                        style={{ backgroundColor: c }}
-                        aria-label={c}
-                      />
-                    ))}
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={!newCatName.trim()}
-                    className="h-10 md:h-8 px-4 rounded-lg bg-[var(--brand)] text-white text-sm md:text-[13px] font-medium ann-hover-primary disabled:opacity-50 whitespace-nowrap shrink-0"
-                  >
-                    {t.addCategory}
-                  </button>
-                </form>
-              )}
-
-              <div className="divide-y divide-[var(--separator)]">
-                {categories.map((cat) => (
-                  <div
-                    key={cat.id}
-                    className="py-2.5 flex items-center justify-between gap-2 text-sm"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span
-                        className="w-3 h-3 rounded-full shrink-0"
-                        style={{ backgroundColor: cat.color }}
-                      />
-                      <span className="font-medium truncate">{cat.name}</span>
-                    </div>
-                    {user?.isAdmin && categories.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteCategory(cat)}
-                        className="p-1.5 rounded-lg text-[var(--danger-text)] ann-hover-fill"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            {/* Global settings */}
-            <section className="rounded-2xl bg-[var(--block)] p-5 space-y-4">
-              <div className="flex items-center gap-2">
-                <SlidersHorizontal className="w-4 h-4 text-[var(--primary-text)]" />
-                <h2 className="text-sm font-semibold">{t.settingsTitle}</h2>
-              </div>
-
-              <form onSubmit={handleSaveSettings} className="space-y-4">
-                <div>
-                  <label className="block text-xs text-[var(--text-2)] mb-1.5">
-                    {t.nudgeCooldownLabel}
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={1440}
-                    disabled={!user?.isAdmin}
-                    value={settings.nudgeCooldownMinutes}
-                    onChange={(e) =>
-                      setSettings((prev) => ({
-                        ...prev,
-                        nudgeCooldownMinutes: Math.max(
-                          1,
-                          Number.parseInt(e.target.value || '30', 10) || 30,
-                        ),
-                      }))
-                    }
-                    className="ann-input !w-36"
-                  />
+          <Suspense
+            fallback={
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="rounded-2xl bg-[var(--block)] p-5 space-y-3 animate-pulse">
+                  <div className="h-4 bg-[var(--fill)] rounded w-28" />
+                  <div className="h-9 bg-[var(--fill)] rounded w-full" />
+                  <div className="h-9 bg-[var(--fill)] rounded w-full" />
                 </div>
-
-                <div className="flex items-center justify-between gap-3 text-sm">
-                  <span>{t.defaultWatermarkLabel}</span>
-                  <button
-                    type="button"
-                    role="switch"
-                    disabled={!user?.isAdmin}
-                    aria-checked={settings.defaultWatermark}
-                    onClick={() =>
-                      setSettings((prev) => ({
-                        ...prev,
-                        defaultWatermark: !prev.defaultWatermark,
-                      }))
-                    }
-                    className="ann-switch"
-                  />
+                <div className="rounded-2xl bg-[var(--block)] p-5 space-y-3 animate-pulse">
+                  <div className="h-4 bg-[var(--fill)] rounded w-28" />
+                  <div className="h-9 bg-[var(--fill)] rounded w-36" />
+                  <div className="h-9 bg-[var(--fill)] rounded w-full" />
                 </div>
-
-                <div className="flex items-center justify-between gap-3 text-sm">
-                  <span>{t.defaultCommentsLabel}</span>
-                  <button
-                    type="button"
-                    role="switch"
-                    disabled={!user?.isAdmin}
-                    aria-checked={settings.defaultCommentsEnabled}
-                    onClick={() =>
-                      setSettings((prev) => ({
-                        ...prev,
-                        defaultCommentsEnabled: !prev.defaultCommentsEnabled,
-                      }))
-                    }
-                    className="ann-switch"
-                  />
-                </div>
-
-                {user?.isAdmin && (
-                  <button
-                    type="submit"
-                    disabled={savingSettings}
-                    className="h-10 md:h-8 px-4 rounded-lg bg-[var(--brand)] text-white text-sm md:text-[13px] font-medium ann-hover-primary disabled:opacity-50 whitespace-nowrap shrink-0"
-                  >
-                    {t.saveSettings}
-                  </button>
-                )}
-              </form>
-            </section>
-          </div>
+              </div>
+            }
+          >
+            <SettingsPanel
+              user={user}
+              categories={categories}
+              onCategoriesChange={setCategories}
+              settings={settings}
+              onSettingsChange={setSettings}
+            />
+          </Suspense>
         ) : (
           <>
             {/* Mobile & Tablet Search + Filter Bar (< 1024px) */}
@@ -740,7 +642,7 @@ export function AnnouncementsWorkbench() {
                     return (
                       <div
                         key={item.id}
-                        onClick={() => setDetailId(item.id)}
+                        onClick={() => openDetail(item.id)}
                         className="px-5 py-4 cursor-pointer ann-hover-fill transition-colors flex items-start justify-between gap-4"
                       >
                         <div className="min-w-0 flex-1 space-y-1.5">
@@ -868,7 +770,7 @@ export function AnnouncementsWorkbench() {
                     return (
                       <div
                         key={item.id}
-                        onClick={() => setDetailId(item.id)}
+                        onClick={() => openDetail(item.id)}
                         className="rounded-2xl bg-[var(--block)] p-4 space-y-2 active:opacity-90"
                       >
                         {hasTopRow && (
@@ -964,49 +866,60 @@ export function AnnouncementsWorkbench() {
         )}
       </main>
 
-      {/* Drawers & Modals */}
-      <AnnouncementDetailDrawer
-        announcementId={detailId}
-        currentUser={user}
-        onClose={() => setDetailId(null)}
-        onEdit={(ann) => {
-          setDetailId(null)
-          setEditingAnnouncement(ann)
-          setEditorOpen(true)
-        }}
-        onShare={(ann) => setShareAnnouncement(ann)}
-        onChanged={(nextUnread) => {
-          if (typeof nextUnread === 'number') {
-            setUnreadRequiredCount(nextUnread)
-          }
-          void loadList()
-        }}
-      />
+      {/* Lazy-loaded Drawers & Modals (activated on first open, kept mounted for exit transitions) */}
+      {detailActivated && (
+        <Suspense fallback={null}>
+          <AnnouncementDetailDrawer
+            announcementId={detailId}
+            currentUser={user}
+            onClose={() => setDetailId(null)}
+            onEdit={(ann) => {
+              setDetailId(null)
+              openEditor(ann)
+            }}
+            onShare={(ann) => openShare(ann)}
+            onChanged={(nextUnread) => {
+              if (typeof nextUnread === 'number') {
+                setUnreadRequiredCount(nextUnread)
+              }
+              void loadList()
+            }}
+          />
+        </Suspense>
+      )}
 
-      <AnnouncementEditorDrawer
-        open={editorOpen}
-        editing={editingAnnouncement}
-        categories={categories}
-        departments={departments}
-        settings={settings}
-        onClose={() => setEditorOpen(false)}
-        onSaved={(saved) => {
-          setEditorOpen(false)
-          setEditingAnnouncement(null)
-          void loadList()
-          setDetailId(saved.id)
-        }}
-      />
+      {editorActivated && (
+        <Suspense fallback={null}>
+          <AnnouncementEditorDrawer
+            open={editorOpen}
+            editing={editingAnnouncement}
+            categories={categories}
+            departments={departments}
+            settings={settings}
+            onClose={() => setEditorOpen(false)}
+            onSaved={(saved) => {
+              setEditorOpen(false)
+              setEditingAnnouncement(null)
+              void loadList()
+              openDetail(saved.id)
+            }}
+          />
+        </Suspense>
+      )}
 
-      <ShareModal
-        open={Boolean(shareAnnouncement)}
-        announcement={shareAnnouncement}
-        onClose={() => setShareAnnouncement(null)}
-        onUpdated={(updated) => {
-          setShareAnnouncement(updated)
-          void loadList()
-        }}
-      />
+      {shareActivated && (
+        <Suspense fallback={null}>
+          <ShareModal
+            open={Boolean(shareAnnouncement)}
+            announcement={shareAnnouncement}
+            onClose={() => setShareAnnouncement(null)}
+            onUpdated={(updated) => {
+              setShareAnnouncement(updated)
+              void loadList()
+            }}
+          />
+        </Suspense>
+      )}
     </div>
   )
 }

@@ -1,6 +1,6 @@
 name = "dootask/announcements_server"
 
-version = "0.2.0"
+version = "0.2.1"
 
 description = "MoonBit 1.0 Native backend server for DooTask Announcements"
 
