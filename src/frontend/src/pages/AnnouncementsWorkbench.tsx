@@ -275,7 +275,7 @@ export function AnnouncementsWorkbench() {
     <div className="min-h-screen w-full flex flex-col bg-transparent text-[var(--text)] overflow-x-hidden">
       {/* Immersive Transparent Borderless Top Bar aligned to host capsule */}
       <header className="ann-app-header bg-transparent">
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex min-w-0 items-center gap-2">
           <div className="h-7 w-7 rounded-lg bg-primary text-primary-foreground inline-flex items-center justify-center shrink-0">
             <Megaphone className="w-4 h-4" />
           </div>
@@ -342,8 +342,8 @@ export function AnnouncementsWorkbench() {
       </header>
 
       {/* Mobile Tabs Row */}
-      <div className="md:hidden px-4 pb-1 flex items-center bg-transparent">
-        <div className="w-full inline-flex items-center gap-0.5 rounded-xl bg-muted/80 p-0.5 border border-border/40">
+      <div className="shrink-0 bg-transparent px-4 pt-0 pb-3 md:hidden">
+        <div className="w-full flex items-center gap-0.5 rounded-xl bg-muted/80 p-0.5 border border-border/40">
           {(
             [
               { id: 'board', label: t.tabBoard },
@@ -372,8 +372,8 @@ export function AnnouncementsWorkbench() {
         </div>
       </div>
 
-      {/* Main Content: header.bottom -> firstContentBlock.top = 16px (pt-4) */}
-      <main className="flex-1 px-4 md:px-6 pt-4 pb-6 ann-safe-bottom max-w-6xl w-full mx-auto space-y-3">
+      {/* Main Content: mobile pt-0 (12px from header/tabs), desktop md:pt-4 (16px from header.bottom) */}
+      <main className="flex-1 w-full flex flex-col gap-3 px-4 pt-0 pb-6 md:px-6 md:pt-4 ann-safe-bottom">
         {activeTab === 'settings' ? (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* Categories management */}
