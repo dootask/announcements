@@ -5,18 +5,22 @@ import {
   Eye,
   FilePenLine,
   Paperclip,
+  Search,
   Trash2,
   Upload,
   Users,
   X,
 } from 'lucide-react'
 import { AppSelect } from '@/components/AppSelect'
+import { UserAvatar } from '@/components/UserAvatar'
 import { announcementsApi, type AnnouncementSavePayload } from '@/lib/api'
 import { useBackLayer } from '@/lib/back-intercept'
 import {
   confirmAction,
+  fetchDooTaskUserProfiles,
   pickDooTaskUsers,
   showToast,
+  useDooTask,
 } from '@/lib/dootask'
 import { holdDrawerCapsule } from '@/lib/host-layout'
 import { useI18n } from '@/lib/i18n'
@@ -66,6 +70,7 @@ export function AnnouncementEditorDrawer({
   onSaved,
 }: EditorDrawerProps) {
   const { t } = useI18n()
+  const { hosted } = useDooTask()
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   const [frozenEditing, setFrozenEditing] = useState<Announcement | null>(editing)
@@ -76,6 +81,7 @@ export function AnnouncementEditorDrawer({
   const [scopeType, setScopeType] = useState<ScopeType>('all')
   const [scopeDeptIds, setScopeDeptIds] = useState<Array<number>>([])
   const [includeSubDepts, setIncludeSubDepts] = useState(true)
+  const [deptQuery, setDeptQuery] = useState('')
   const [scopeUsers, setScopeUsers] = useState<Array<UserLite>>([])
   const [attachments, setAttachments] = useState<Array<AttachmentRef>>([])
   const [isPinned, setIsPinned] = useState(false)
@@ -89,6 +95,7 @@ export function AnnouncementEditorDrawer({
   const [uploading, setUploading] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [manualUserId, setManualUserId] = useState('')
+  const [showManualFallback, setShowManualFallback] = useState(false)
   const { mounted, state: animState } = useAnimatedPresence(open, 200)
 
   useBackLayer(open, onClose)
@@ -137,7 +144,59 @@ export function AnnouncementEditorDrawer({
       setExpiresAt('')
     }
     setEditorMode('write')
+    setDeptQuery('')
+    setShowManualFallback(false)
   }, [open, editing, categories, settings])
+
+  // 补全已选成员缺失头像（通过 DooTask fetchUsers）
+  useEffect(() => {
+    if (!open) return
+    const missingIds = scopeUsers
+      .filter((u) => !u.avatar)
+      .map((u) => u.userid)
+    if (missingIds.length === 0) return
+    let cancelled = false
+    void fetchDooTaskUserProfiles(missingIds).then((map) => {
+      if (cancelled || map.size === 0) return
+      setScopeUsers((prev) => {
+        let changed = false
+        const next = prev.map((u) => {
+          const prof = map.get(u.userid)
+          if (!prof) return u
+          const nextAvatar = u.avatar || prof.userimg
+          const nextNickname =
+            u.nickname.startsWith('用户#') && prof.nickname
+              ? prof.nickname
+              : u.nickname
+          if (nextAvatar !== u.avatar || nextNickname !== u.nickname) {
+            changed = true
+            return {
+              ...u,
+              nickname: nextNickname,
+              avatar: nextAvatar,
+              email: u.email || prof.email,
+            }
+          }
+          return u
+        })
+        return changed ? next : prev
+      })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [open, scopeUsers])
+
+  const filteredDepartments = useMemo(() => {
+    const q = deptQuery.trim().toLowerCase()
+    if (!q) return departments
+    return departments.filter((d) => d.name.toLowerCase().includes(q))
+  }, [departments, deptQuery])
+
+  const deptById = useMemo(
+    () => new Map(departments.map((d) => [d.id, d])),
+    [departments],
+  )
 
   const previewHtml = useMemo(
     () => renderMarkdownToSafeHtml(contentMd),
@@ -161,15 +220,30 @@ export function AnnouncementEditorDrawer({
     if (picked !== null) {
       setScopeUsers(picked)
     } else {
+      setShowManualFallback(true)
       await showToast('info', '请在 DooTask 内使用通讯录选人，或在下方手动添加用户 ID')
     }
   }
 
-  const handleAddManualUser = () => {
+  const handleAddManualUser = async () => {
     const uid = Number.parseInt(manualUserId.trim(), 10)
     if (!Number.isInteger(uid) || uid <= 0) return
     if (!scopeUsers.some((u) => u.userid === uid)) {
-      setScopeUsers((prev) => [...prev, { userid: uid, nickname: `用户#${uid}` }])
+      const profiles = await fetchDooTaskUserProfiles([uid])
+      const prof = profiles.get(uid)
+      setScopeUsers((prev) =>
+        prev.some((u) => u.userid === uid)
+          ? prev
+          : [
+              ...prev,
+              {
+                userid: uid,
+                nickname: prof?.nickname || `用户#${uid}`,
+                email: prof?.email,
+                avatar: prof?.userimg,
+              },
+            ],
+      )
     }
     setManualUserId('')
   }
@@ -310,7 +384,7 @@ export function AnnouncementEditorDrawer({
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div>
+              <div className="min-w-0">
                 <label className="block text-xs font-medium text-[var(--text-2)] mb-1.5">
                   {t.fieldCategory}
                 </label>
@@ -325,7 +399,7 @@ export function AnnouncementEditorDrawer({
                   aria-label={t.fieldCategory}
                 />
               </div>
-              <div>
+              <div className="min-w-0">
                 <label className="block text-xs font-medium text-[var(--text-2)] mb-1.5">
                   {t.fieldSummary}
                 </label>
@@ -410,7 +484,7 @@ export function AnnouncementEditorDrawer({
                   key={opt.id}
                   type="button"
                   onClick={() => setScopeType(opt.id)}
-                  className={`h-9 rounded-lg text-xs font-medium transition-colors ${
+                  className={`h-10 md:h-8 px-2 rounded-[10px] md:rounded-lg text-xs font-medium transition-colors whitespace-nowrap truncate ${
                     scopeType === opt.id
                       ? 'bg-[var(--primary-soft)] text-[var(--primary-text)] ring-1 ring-[var(--brand)]'
                       : 'bg-[var(--fill)] text-[var(--text-2)] ann-hover-fill'
@@ -423,40 +497,81 @@ export function AnnouncementEditorDrawer({
 
             {scopeType === 'departments' && (
               <div className="space-y-2.5 pt-1">
-                <label className="flex items-center justify-between text-xs text-[var(--text-2)]">
-                  <span>{t.includeSubDepts}</span>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={includeSubDepts}
-                    onClick={() => setIncludeSubDepts((v) => !v)}
-                    className="ann-switch"
-                  />
-                </label>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="relative flex-1 min-w-[160px]">
+                    <Search className="w-3.5 h-3.5 text-[var(--text-3)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      value={deptQuery}
+                      onChange={(e) => setDeptQuery(e.target.value)}
+                      placeholder={t.deptSearchPlaceholder}
+                      className="ann-input with-icon"
+                    />
+                  </div>
+                  <label className="h-10 md:h-8 px-3 rounded-[10px] md:rounded-lg bg-[var(--fill)] inline-flex items-center gap-2 text-xs text-[var(--text-2)] shrink-0 whitespace-nowrap cursor-pointer">
+                    <span>{t.includeSubDepts}</span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={includeSubDepts}
+                      onClick={() => setIncludeSubDepts((v) => !v)}
+                      className="ann-switch"
+                    />
+                  </label>
+                </div>
+
+                {scopeDeptIds.length > 0 && (
+                  <div className="min-h-10 md:min-h-8 rounded-[10px] md:rounded-lg bg-[var(--fill)] px-2.5 py-1.5 flex flex-wrap items-center gap-1.5">
+                    {scopeDeptIds.map((deptId) => {
+                      const d = deptById.get(deptId)
+                      return (
+                        <span
+                          key={deptId}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary-text)] text-xs font-medium"
+                        >
+                          <Building2 className="w-3 h-3 shrink-0" />
+                          <span className="truncate max-w-[160px]">
+                            {d?.name || `#${deptId}`}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => toggleDept(deptId)}
+                            className="hover:opacity-75 shrink-0"
+                            aria-label="Remove department"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </span>
+                      )
+                    })}
+                  </div>
+                )}
+
                 <div className="max-h-48 overflow-y-auto rounded-xl bg-[var(--block-2)] p-2 space-y-1">
-                  {departments.length === 0 ? (
+                  {filteredDepartments.length === 0 ? (
                     <div className="text-xs text-[var(--text-3)] p-2">
                       暂无组织部门数据
                     </div>
                   ) : (
-                    departments.map((dept) => {
+                    filteredDepartments.map((dept) => {
                       const checked = scopeDeptIds.includes(dept.id)
                       return (
                         <label
                           key={dept.id}
-                          className="flex items-center gap-2 px-2 py-1.5 rounded-lg cursor-pointer ann-hover-fill text-sm"
-                          style={{ paddingLeft: `${8 + dept.level * 16}px` }}
+                          className="flex items-center gap-2 min-h-9 md:min-h-8 px-2 py-1 rounded-lg cursor-pointer ann-hover-fill text-sm"
+                          style={{
+                            paddingLeft: `${8 + (deptQuery.trim() ? 0 : dept.level * 16)}px`,
+                          }}
                         >
                           <input
                             type="checkbox"
                             checked={checked}
                             onChange={() => toggleDept(dept.id)}
-                            className="accent-[var(--brand)] rounded"
+                            className="accent-[var(--brand)] rounded shrink-0"
                           />
                           <Building2 className="w-3.5 h-3.5 text-[var(--text-3)] shrink-0" />
                           <span className="truncate flex-1">{dept.name}</span>
                           {dept.totalCount > 0 && (
-                            <span className="text-xs text-[var(--text-3)]">
+                            <span className="text-xs text-[var(--text-3)] shrink-0 tabular-nums">
                               {dept.totalCount}
                             </span>
                           )}
@@ -470,56 +585,74 @@ export function AnnouncementEditorDrawer({
 
             {scopeType === 'users' && (
               <div className="space-y-2.5 pt-1">
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-start gap-2">
+                  <div className="min-h-10 md:min-h-8 flex-1 min-w-0 rounded-[10px] md:rounded-lg bg-[var(--fill)] px-2.5 py-1.5 flex flex-wrap items-center gap-1.5">
+                    {scopeUsers.length === 0 ? (
+                      <span className="text-xs text-[var(--text-3)] leading-6 md:leading-5">
+                        {t.noUsersSelected}
+                      </span>
+                    ) : (
+                      scopeUsers.map((u) => (
+                        <span
+                          key={u.userid}
+                          className="inline-flex items-center gap-1.5 pl-1 pr-2 py-0.5 rounded-full bg-[var(--block)] text-[var(--text)] border border-[var(--separator)] text-xs font-medium max-w-full"
+                        >
+                          <UserAvatar
+                            name={u.nickname}
+                            src={u.avatar}
+                            userId={u.userid}
+                            size="xs"
+                          />
+                          <span className="truncate max-w-[140px]">
+                            {u.nickname}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setScopeUsers((prev) =>
+                                prev.filter((item) => item.userid !== u.userid),
+                              )
+                            }
+                            className="text-[var(--text-3)] hover:text-[var(--text)] shrink-0"
+                            aria-label="Remove user"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </span>
+                      ))
+                    )}
+                  </div>
                   <button
                     type="button"
                     onClick={handlePickUsers}
-                    className="h-8 px-3 rounded-lg bg-[var(--fill-button)] text-xs font-medium flex items-center gap-1.5 ann-hover-fill"
+                    className="h-10 md:h-8 px-3 rounded-[10px] md:rounded-lg bg-[var(--fill-button)] text-xs font-medium inline-flex items-center gap-1.5 ann-hover-fill whitespace-nowrap shrink-0"
                   >
-                    <Users className="w-3.5 h-3.5" />
+                    <Users className="w-3.5 h-3.5 shrink-0" />
                     {t.pickUsersBtn}
                   </button>
-                  <div className="flex items-center gap-1.5">
+                </div>
+
+                {(!hosted || showManualFallback) && (
+                  <div className="flex items-center gap-2">
                     <input
                       value={manualUserId}
                       onChange={(e) => setManualUserId(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault()
+                          void handleAddManualUser()
+                        }
+                      }}
                       placeholder="User ID"
-                      className="ann-input !w-24 !h-8 text-xs"
+                      className="ann-input flex-1 min-w-0 text-xs"
                     />
                     <button
                       type="button"
-                      onClick={handleAddManualUser}
-                      className="h-8 px-2.5 rounded-lg bg-[var(--fill)] text-xs ann-hover-fill"
+                      onClick={() => void handleAddManualUser()}
+                      className="h-10 md:h-8 px-3.5 rounded-[10px] md:rounded-lg bg-[var(--fill-button)] text-xs font-medium ann-hover-fill whitespace-nowrap shrink-0"
                     >
-                      +
+                      {t.addManualUser}
                     </button>
-                  </div>
-                </div>
-                {scopeUsers.length === 0 ? (
-                  <div className="text-xs text-[var(--text-3)]">
-                    {t.noUsersSelected}
-                  </div>
-                ) : (
-                  <div className="flex flex-wrap gap-1.5">
-                    {scopeUsers.map((u) => (
-                      <span
-                        key={u.userid}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--primary-soft)] text-[var(--primary-text)] text-xs"
-                      >
-                        {u.nickname}
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setScopeUsers((prev) =>
-                              prev.filter((item) => item.userid !== u.userid),
-                            )
-                          }
-                          className="hover:opacity-75"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </span>
-                    ))}
                   </div>
                 )}
               </div>
@@ -544,9 +677,9 @@ export function AnnouncementEditorDrawer({
                 type="button"
                 disabled={uploading}
                 onClick={() => fileInputRef.current?.click()}
-                className="h-8 px-3 rounded-lg bg-[var(--fill-button)] text-xs font-medium flex items-center gap-1.5 ann-hover-fill"
+                className="h-10 md:h-8 px-3 rounded-[10px] md:rounded-lg bg-[var(--fill-button)] text-xs font-medium inline-flex items-center gap-1.5 ann-hover-fill whitespace-nowrap shrink-0"
               >
-                <Upload className="w-3.5 h-3.5" />
+                <Upload className="w-3.5 h-3.5 shrink-0" />
                 {uploading ? t.uploading : t.uploadAttachment}
               </button>
             </div>
@@ -621,7 +754,7 @@ export function AnnouncementEditorDrawer({
             ))}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-[var(--separator)]">
-              <div>
+              <div className="min-w-0">
                 <label className="block text-xs text-[var(--text-2)] mb-1">
                   {t.fieldScheduledAt}
                 </label>
@@ -632,7 +765,7 @@ export function AnnouncementEditorDrawer({
                   className="ann-input"
                 />
               </div>
-              <div>
+              <div className="min-w-0">
                 <label className="block text-xs text-[var(--text-2)] mb-1">
                   {t.fieldExpiresAt}
                 </label>
@@ -652,12 +785,20 @@ export function AnnouncementEditorDrawer({
           className="px-4 py-3 bg-[var(--block)] border-t border-[var(--separator)] flex flex-wrap items-center justify-end gap-2"
           style={{ paddingBottom: 'calc(12px + var(--safe-bottom))' }}
         >
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={onClose}
+            className="h-10 md:h-8 px-4 rounded-lg bg-[var(--fill)] text-[var(--text-2)] text-sm md:text-[13px] font-medium ann-hover-fill whitespace-nowrap shrink-0"
+          >
+            {t.cancel}
+          </button>
           {activeEditing?.status === 'published' ? (
             <button
               type="button"
               disabled={submitting}
               onClick={() => handleSubmit('published')}
-              className="h-9 px-4 rounded-lg bg-[var(--brand)] text-white text-sm font-medium ann-hover-primary"
+              className="h-10 md:h-8 px-4 rounded-lg bg-[var(--brand)] text-white text-sm md:text-[13px] font-medium ann-hover-primary whitespace-nowrap shrink-0"
             >
               {t.saveChanges}
             </button>
@@ -667,7 +808,7 @@ export function AnnouncementEditorDrawer({
                 type="button"
                 disabled={submitting}
                 onClick={() => handleSubmit('draft')}
-                className="h-9 px-3.5 rounded-lg bg-[var(--fill-button)] text-sm font-medium ann-hover-fill"
+                className="h-10 md:h-8 px-4 rounded-lg bg-[var(--fill-button)] text-[var(--text)] text-sm md:text-[13px] font-medium ann-hover-fill whitespace-nowrap shrink-0"
               >
                 {t.saveDraft}
               </button>
@@ -676,7 +817,7 @@ export function AnnouncementEditorDrawer({
                   type="button"
                   disabled={submitting}
                   onClick={() => handleSubmit('scheduled')}
-                  className="h-9 px-3.5 rounded-lg bg-[var(--info-soft)] text-[var(--info-text)] text-sm font-medium"
+                  className="h-10 md:h-8 px-4 rounded-lg bg-[var(--info-soft)] text-[var(--info-text)] text-sm md:text-[13px] font-medium whitespace-nowrap shrink-0"
                 >
                   {t.saveSchedule}
                 </button>
@@ -685,7 +826,7 @@ export function AnnouncementEditorDrawer({
                 type="button"
                 disabled={submitting}
                 onClick={() => handleSubmit('published')}
-                className="h-9 px-4 rounded-lg bg-[var(--brand)] text-white text-sm font-medium ann-hover-primary"
+                className="h-10 md:h-8 px-4 rounded-lg bg-[var(--brand)] text-white text-sm md:text-[13px] font-medium ann-hover-primary whitespace-nowrap shrink-0"
               >
                 {t.publishNow}
               </button>

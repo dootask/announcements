@@ -19,11 +19,13 @@ import {
   Users,
   X,
 } from 'lucide-react'
+import { UserAvatar } from '@/components/UserAvatar'
 import { announcementsApi } from '@/lib/api'
 import { useBackLayer } from '@/lib/back-intercept'
 import {
   confirmAction,
   downloadDooTaskFile,
+  fetchDooTaskUserProfiles,
   openUserCardSafe,
   showToast,
 } from '@/lib/dootask'
@@ -94,6 +96,7 @@ export function AnnouncementDetailDrawer({
   const [exporting, setExporting] = useState(false)
   const [commentText, setCommentText] = useState('')
   const [postingComment, setPostingComment] = useState(false)
+  const [avatarByUserId, setAvatarByUserId] = useState<Record<number, string>>({})
 
   const open = Boolean(announcementId)
   const { mounted, state: animState } = useAnimatedPresence(open, 200)
@@ -130,6 +133,52 @@ export function AnnouncementDetailDrawer({
     setActiveTab('content')
     void loadDetail(announcementId)
   }, [announcementId, loadDetail])
+
+  // 补全作者、回执成员与评论者缺失的头像（通过 DooTask fetchUsers）
+  useEffect(() => {
+    if (!open) return
+    const missingIds: Array<number> = []
+    if (announcement && announcement.authorId > 0 && !announcement.authorAvatar) {
+      missingIds.push(announcement.authorId)
+    }
+    for (const c of comments) {
+      if (c.userId > 0 && !c.userAvatar) missingIds.push(c.userId)
+    }
+    if (receiptStats) {
+      for (const u of receiptStats.unreadUsers) {
+        if (u.userid > 0 && !u.avatar) missingIds.push(u.userid)
+      }
+      for (const u of receiptStats.ackedUsers) {
+        if (u.userid > 0 && !u.avatar) missingIds.push(u.userid)
+      }
+      for (const u of receiptStats.readOnlyUsers) {
+        if (u.userid > 0 && !u.avatar) missingIds.push(u.userid)
+      }
+    }
+    const uniqueMissing = Array.from(new Set(missingIds)).filter(
+      (id) => !avatarByUserId[id],
+    )
+    if (uniqueMissing.length === 0) return
+
+    let cancelled = false
+    void fetchDooTaskUserProfiles(uniqueMissing).then((map) => {
+      if (cancelled || map.size === 0) return
+      setAvatarByUserId((prev) => {
+        let changed = false
+        const next = { ...prev }
+        for (const [uid, prof] of map.entries()) {
+          if (prof.userimg && next[uid] !== prof.userimg) {
+            next[uid] = prof.userimg
+            changed = true
+          }
+        }
+        return changed ? next : prev
+      })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [open, announcement, comments, receiptStats, avatarByUserId])
 
   const renderedHtml = useMemo(
     () => renderMarkdownToSafeHtml(announcement?.contentMd || ''),
@@ -389,14 +438,14 @@ export function AnnouncementDetailDrawer({
               </button>
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {(announcement.status === 'draft' ||
                 announcement.status === 'scheduled' ||
                 announcement.status === 'revoked') && (
                 <button
                   type="button"
                   onClick={() => handleStatusAction('publish')}
-                  className="h-7 px-2.5 rounded-lg bg-[var(--brand)] text-white text-xs font-medium ann-hover-primary"
+                  className="h-8 md:h-7 px-2.5 rounded-lg bg-[var(--brand)] text-white text-xs font-medium ann-hover-primary whitespace-nowrap shrink-0"
                 >
                   {t.actionPublish}
                 </button>
@@ -406,17 +455,17 @@ export function AnnouncementDetailDrawer({
                   <button
                     type="button"
                     onClick={() => handleStatusAction('revoke')}
-                    className="h-7 px-2.5 rounded-lg bg-[var(--warning-soft)] text-[var(--warning-text)] text-xs font-medium flex items-center gap-1"
+                    className="h-8 md:h-7 px-2.5 rounded-lg bg-[var(--warning-soft)] text-[var(--warning-text)] text-xs font-medium inline-flex items-center gap-1 whitespace-nowrap shrink-0"
                   >
-                    <RotateCcw className="w-3 h-3" />
+                    <RotateCcw className="w-3 h-3 shrink-0" />
                     {t.actionRevoke}
                   </button>
                   <button
                     type="button"
                     onClick={() => handleStatusAction('archive')}
-                    className="h-7 px-2.5 rounded-lg bg-[var(--fill-button)] text-[var(--text-2)] text-xs font-medium flex items-center gap-1 ann-hover-fill"
+                    className="h-8 md:h-7 px-2.5 rounded-lg bg-[var(--fill-button)] text-[var(--text-2)] text-xs font-medium inline-flex items-center gap-1 ann-hover-fill whitespace-nowrap shrink-0"
                   >
-                    <Archive className="w-3 h-3" />
+                    <Archive className="w-3 h-3 shrink-0" />
                     {t.actionArchive}
                   </button>
                 </>
@@ -424,7 +473,7 @@ export function AnnouncementDetailDrawer({
               <button
                 type="button"
                 onClick={handleDelete}
-                className="h-7 px-2 rounded-lg bg-[var(--danger-soft)] text-[var(--danger-text)] text-xs font-medium flex items-center gap-1"
+                className="h-8 md:h-7 px-2 rounded-lg bg-[var(--danger-soft)] text-[var(--danger-text)] text-xs font-medium inline-flex items-center justify-center shrink-0"
                 title={t.actionDelete}
               >
                 <Trash2 className="w-3 h-3" />
@@ -465,18 +514,18 @@ export function AnnouncementDetailDrawer({
                       type="button"
                       disabled={exporting}
                       onClick={() => handleExportReceipts('xlsx')}
-                      className="h-9 px-3 rounded-lg bg-[var(--fill-button)] text-xs font-medium flex items-center gap-1.5 ann-hover-fill disabled:opacity-50"
+                      className="h-9 md:h-8 px-3 rounded-lg bg-[var(--fill-button)] text-xs font-medium inline-flex items-center gap-1.5 ann-hover-fill disabled:opacity-50 whitespace-nowrap shrink-0"
                     >
-                      <FileSpreadsheet className="w-3.5 h-3.5" />
+                      <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
                       {exporting ? t.exporting : t.exportXlsx}
                     </button>
                     <button
                       type="button"
                       disabled={exporting}
                       onClick={() => handleExportReceipts('csv')}
-                      className="h-9 px-3 rounded-lg bg-[var(--fill-button)] text-xs font-medium flex items-center gap-1.5 ann-hover-fill disabled:opacity-50"
+                      className="h-9 md:h-8 px-3 rounded-lg bg-[var(--fill-button)] text-xs font-medium inline-flex items-center gap-1.5 ann-hover-fill disabled:opacity-50 whitespace-nowrap shrink-0"
                     >
-                      <Download className="w-3.5 h-3.5" />
+                      <Download className="w-3.5 h-3.5 shrink-0" />
                       {t.exportCsv}
                     </button>
                     {announcement.status === 'published' && (
@@ -488,9 +537,9 @@ export function AnnouncementDetailDrawer({
                           receiptStats.cooldownRemainingSeconds > 0
                         }
                         onClick={handleNudge}
-                        className="h-9 px-3.5 rounded-lg bg-[var(--brand)] text-white text-xs font-medium flex items-center gap-1.5 ann-hover-primary disabled:opacity-50"
+                        className="h-9 md:h-8 px-3.5 rounded-lg bg-[var(--brand)] text-white text-xs font-medium inline-flex items-center gap-1.5 ann-hover-primary disabled:opacity-50 whitespace-nowrap shrink-0"
                       >
-                        <BellRing className="w-3.5 h-3.5" />
+                        <BellRing className="w-3.5 h-3.5 shrink-0" />
                         {receiptStats.cooldownRemainingSeconds > 0
                           ? `${t.nudgeCooldown} (${Math.ceil(receiptStats.cooldownRemainingSeconds / 60)}m)`
                           : `${t.nudgeBtn} (${receiptStats.unreadCount})`}
@@ -521,9 +570,15 @@ export function AnnouncementDetailDrawer({
                         key={u.userid}
                         type="button"
                         onClick={() => openUserCardSafe(u.userid)}
-                        className="px-2.5 py-1 rounded-full bg-[var(--warning-soft)] text-[var(--warning-text)] text-xs font-medium"
+                        className="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full bg-[var(--warning-soft)] text-[var(--warning-text)] text-xs font-medium hover:opacity-90"
                       >
-                        {u.nickname}
+                        <UserAvatar
+                          name={u.nickname}
+                          src={u.avatar || avatarByUserId[u.userid]}
+                          userId={u.userid}
+                          size="xs"
+                        />
+                        <span>{u.nickname}</span>
                       </button>
                     ))}
                   </div>
@@ -547,11 +602,17 @@ export function AnnouncementDetailDrawer({
                         <button
                           type="button"
                           onClick={() => openUserCardSafe(u.userid)}
-                          className="font-medium text-left hover:underline"
+                          className="inline-flex items-center gap-2 font-medium text-left hover:underline min-w-0"
                         >
-                          {u.nickname}
+                          <UserAvatar
+                            name={u.nickname}
+                            src={u.avatar || avatarByUserId[u.userid]}
+                            userId={u.userid}
+                            size="md"
+                          />
+                          <span className="truncate">{u.nickname}</span>
                         </button>
-                        <span className="text-xs text-[var(--text-3)]">
+                        <span className="text-xs text-[var(--text-3)] shrink-0">
                           {formatDateTime(u.ackedAt)}
                         </span>
                       </div>
@@ -575,11 +636,17 @@ export function AnnouncementDetailDrawer({
                         <button
                           type="button"
                           onClick={() => openUserCardSafe(u.userid)}
-                          className="font-medium text-left hover:underline"
+                          className="inline-flex items-center gap-2 font-medium text-left hover:underline min-w-0"
                         >
-                          {u.nickname}
+                          <UserAvatar
+                            name={u.nickname}
+                            src={u.avatar || avatarByUserId[u.userid]}
+                            userId={u.userid}
+                            size="md"
+                          />
+                          <span className="truncate">{u.nickname}</span>
                         </button>
-                        <span className="text-xs text-[var(--text-3)]">
+                        <span className="text-xs text-[var(--text-3)] shrink-0">
                           {formatDateTime(u.firstReadAt)}
                         </span>
                       </div>
@@ -643,9 +710,18 @@ export function AnnouncementDetailDrawer({
                     <button
                       type="button"
                       onClick={() => openUserCardSafe(announcement.authorId)}
-                      className="font-medium text-[var(--text)] hover:underline"
+                      className="inline-flex items-center gap-1.5 font-medium text-[var(--text)] hover:underline"
                     >
-                      {announcement.authorName}
+                      <UserAvatar
+                        name={announcement.authorName}
+                        src={
+                          announcement.authorAvatar ||
+                          avatarByUserId[announcement.authorId]
+                        }
+                        userId={announcement.authorId}
+                        size="xs"
+                      />
+                      <span>{announcement.authorName}</span>
                     </button>
                     <span className="inline-flex items-center gap-1">
                       <Clock className="w-3.5 h-3.5" />
@@ -696,9 +772,9 @@ export function AnnouncementDetailDrawer({
                               onClick={() =>
                                 handleDownloadAttachment(att.id, att.name)
                               }
-                              className="h-8 px-3 rounded-lg bg-[var(--fill-button)] text-xs font-medium flex items-center gap-1 shrink-0 ann-hover-fill"
+                              className="h-9 md:h-8 px-3 rounded-lg bg-[var(--fill-button)] text-xs font-medium inline-flex items-center gap-1 shrink-0 ann-hover-fill whitespace-nowrap"
                             >
-                              <Download className="w-3.5 h-3.5" />
+                              <Download className="w-3.5 h-3.5 shrink-0" />
                               {t.downloadBtn}
                             </button>
                           </div>
@@ -734,9 +810,9 @@ export function AnnouncementDetailDrawer({
                         type="button"
                         disabled={acking}
                         onClick={handleAck}
-                        className="h-10 px-5 rounded-xl bg-[var(--brand)] text-white text-sm font-semibold flex items-center justify-center gap-2 shrink-0 ann-hover-primary disabled:opacity-60"
+                        className="h-10 md:h-9 px-5 rounded-xl bg-[var(--brand)] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 shrink-0 ann-hover-primary disabled:opacity-60 whitespace-nowrap"
                       >
-                        <CheckCircle2 className="w-4 h-4" />
+                        <CheckCircle2 className="w-4 h-4 shrink-0" />
                         {acking ? t.acking : t.ackBtn}
                       </button>
                     </>
@@ -758,20 +834,20 @@ export function AnnouncementDetailDrawer({
                 ) : (
                   <>
                     {announcement.status === 'published' && (
-                      <form onSubmit={handleAddComment} className="flex gap-2">
+                      <form onSubmit={handleAddComment} className="flex items-center gap-2">
                         <input
                           value={commentText}
                           onChange={(e) => setCommentText(e.target.value)}
                           placeholder={t.commentPlaceholder}
                           maxLength={2000}
-                          className="ann-input flex-1"
+                          className="ann-input flex-1 min-w-0"
                         />
                         <button
                           type="submit"
                           disabled={postingComment || !commentText.trim()}
-                          className="h-10 md:h-[34px] px-3.5 rounded-lg bg-[var(--brand)] text-white text-xs font-medium flex items-center gap-1.5 shrink-0 ann-hover-primary disabled:opacity-50"
+                          className="h-10 md:h-8 px-4 rounded-[10px] md:rounded-lg bg-[var(--brand)] text-white text-sm md:text-[13px] font-medium inline-flex items-center gap-1.5 shrink-0 ann-hover-primary disabled:opacity-50 whitespace-nowrap"
                         >
-                          <Send className="w-3.5 h-3.5" />
+                          <Send className="w-3.5 h-3.5 shrink-0" />
                           {t.sendComment}
                         </button>
                       </form>
@@ -793,9 +869,17 @@ export function AnnouncementDetailDrawer({
                                 <button
                                   type="button"
                                   onClick={() => openUserCardSafe(c.userId)}
-                                  className="font-semibold text-[var(--text)] hover:underline"
+                                  className="inline-flex items-center gap-1.5 font-semibold text-[var(--text)] hover:underline min-w-0"
                                 >
-                                  {c.userName}
+                                  <UserAvatar
+                                    name={c.userName}
+                                    src={
+                                      c.userAvatar || avatarByUserId[c.userId]
+                                    }
+                                    userId={c.userId}
+                                    size="sm"
+                                  />
+                                  <span className="truncate">{c.userName}</span>
                                 </button>
                                 <div className="flex items-center gap-2 text-[var(--text-3)]">
                                   <span>{formatDateTime(c.createdAt)}</span>

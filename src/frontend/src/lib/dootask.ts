@@ -250,6 +250,54 @@ export async function confirmAction(options: {
   return window.confirm(`${options.title}\n\n${options.content}`)
 }
 
+const userProfileCache = new Map<
+  number,
+  { nickname?: string; email?: string; userimg?: string }
+>()
+
+export async function fetchDooTaskUserProfiles(
+  userIds: Array<number>,
+): Promise<Map<number, { nickname?: string; email?: string; userimg?: string }>> {
+  const unique = Array.from(
+    new Set(userIds.map((id) => Number(id)).filter((n) => Number.isInteger(n) && n > 0)),
+  )
+  const result = new Map<
+    number,
+    { nickname?: string; email?: string; userimg?: string }
+  >()
+  const missing: Array<number> = []
+  for (const id of unique) {
+    const cached = userProfileCache.get(id)
+    if (cached) {
+      result.set(id, cached)
+    } else {
+      missing.push(id)
+    }
+  }
+  if (missing.length === 0) return result
+
+  const tools = await getHostedTools()
+  if (!tools) return result
+
+  try {
+    const profiles = await tools.fetchUsers(missing)
+    for (const u of profiles) {
+      const uid = Number(u.userid)
+      if (!uid) continue
+      const entry = {
+        nickname: u.nickname || undefined,
+        email: u.email || undefined,
+        userimg: u.userimg || undefined,
+      }
+      userProfileCache.set(uid, entry)
+      result.set(uid, entry)
+    }
+  } catch {
+    // ignore fetch error
+  }
+  return result
+}
+
 export async function pickDooTaskUsers(options?: {
   selected?: Array<number>
   max?: number
@@ -263,8 +311,7 @@ export async function pickDooTaskUsers(options?: {
     })
     const ids = (res.users ?? []).map((id) => Number(id)).filter((n) => n > 0)
     if (ids.length === 0) return []
-    const profiles = await tools.fetchUsers(ids).catch(() => [])
-    const map = new Map(profiles.map((u) => [Number(u.userid), u]))
+    const map = await fetchDooTaskUserProfiles(ids)
     return ids.map((id) => {
       const u = map.get(id)
       return {

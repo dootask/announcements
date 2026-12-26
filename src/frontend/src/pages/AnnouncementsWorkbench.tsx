@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
+  Check,
   CheckCircle2,
   Clock,
-  Eye,
   Filter,
+  Eye,
   Globe,
   Megaphone,
   MessageSquare,
   Pin,
   Plus,
   Search,
-  ShieldCheck,
   SlidersHorizontal,
   Trash2,
   Users,
@@ -418,7 +418,7 @@ export function AnnouncementsWorkbench() {
                   <button
                     type="submit"
                     disabled={!newCatName.trim()}
-                    className="h-9 px-3.5 rounded-lg bg-[var(--brand)] text-white text-xs font-medium ann-hover-primary disabled:opacity-50"
+                    className="h-10 md:h-8 px-4 rounded-lg bg-[var(--brand)] text-white text-sm md:text-[13px] font-medium ann-hover-primary disabled:opacity-50 whitespace-nowrap shrink-0"
                   >
                     {t.addCategory}
                   </button>
@@ -521,7 +521,7 @@ export function AnnouncementsWorkbench() {
                   <button
                     type="submit"
                     disabled={savingSettings}
-                    className="h-9 px-4 rounded-lg bg-[var(--brand)] text-white text-xs font-medium ann-hover-primary disabled:opacity-50"
+                    className="h-10 md:h-8 px-4 rounded-lg bg-[var(--brand)] text-white text-sm md:text-[13px] font-medium ann-hover-primary disabled:opacity-50 whitespace-nowrap shrink-0"
                   >
                     {t.saveSettings}
                   </button>
@@ -531,34 +531,97 @@ export function AnnouncementsWorkbench() {
           </div>
         ) : (
           <>
-            {/* Mobile Search + Collapsible Filter Bar */}
-            <div className="flex items-center gap-2 lg:hidden">
-              <div className="relative flex-1 min-w-0">
+            {/* Mobile & Tablet Search + Filter Bar (< 1024px) */}
+            <div className="flex flex-col md:flex-row md:items-center gap-2 lg:hidden">
+              <div className="relative w-full md:flex-1 min-w-0">
                 <Search className="w-4 h-4 text-[var(--text-3)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   value={keyword}
                   onChange={(e) => setKeyword(e.target.value)}
                   placeholder={t.searchPlaceholder}
-                  className="ann-input with-icon"
+                  className="ann-input with-icon !h-9 md:!h-8 text-sm md:text-[13px]"
                 />
               </div>
-              <button
-                type="button"
-                onClick={() => setMobileFilterOpen((v) => !v)}
-                className={`h-10 md:h-[34px] px-3 rounded-xl md:rounded-lg text-xs font-medium flex items-center gap-1.5 shrink-0 ${
-                  activeFilterCount > 0
-                    ? 'bg-[var(--primary-soft)] text-[var(--primary-text)]'
-                    : 'bg-[var(--block)] text-[var(--text-2)]'
-                }`}
-              >
-                <Filter className="w-3.5 h-3.5" />
-                <span>{t.filterBtn}</span>
-                {activeFilterCount > 0 && (
-                  <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--brand)] text-white text-[11px] font-semibold leading-none tabular-nums shrink-0">
-                    {activeFilterCount}
-                  </span>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {unreadRequiredCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStatusFilter((prev) =>
+                        prev === 'unread_required' ? 'all' : 'unread_required',
+                      )
+                      setMobileFilterOpen(false)
+                    }}
+                    className={`h-9 md:h-8 px-3 rounded-full text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
+                      statusFilter === 'unread_required'
+                        ? 'bg-[var(--brand)] text-white'
+                        : 'bg-[var(--block)] text-[var(--text)]'
+                    }`}
+                  >
+                    <span>{t.statusUnreadRequired}</span>
+                    <span
+                      className={`inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[11px] font-semibold leading-none tabular-nums shrink-0 ${
+                        statusFilter === 'unread_required'
+                          ? 'bg-white/25 text-white'
+                          : 'bg-[var(--danger)] text-white'
+                      }`}
+                    >
+                      {unreadRequiredCount}
+                    </span>
+                  </button>
                 )}
-              </button>
+
+                <AppSelect
+                  variant="pill"
+                  value={categoryFilter}
+                  onValueChange={(val) => {
+                    setCategoryFilter(val)
+                    setMobileFilterOpen(false)
+                  }}
+                  options={[
+                    { value: 'all', label: t.allCategories },
+                    ...categories.map((cat) => ({
+                      value: cat.id,
+                      label: cat.name,
+                    })),
+                  ]}
+                  aria-label={t.allCategories}
+                  className="bg-[var(--block)]"
+                />
+
+                <button
+                  type="button"
+                  onClick={() => setMobileFilterOpen((v) => !v)}
+                  className={`h-9 md:h-8 px-3 rounded-full text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
+                    mobileFilterOpen || statusFilter !== 'all'
+                      ? 'bg-[var(--primary-soft)] text-[var(--primary-text)]'
+                      : 'bg-[var(--block)] text-[var(--text-2)]'
+                  }`}
+                >
+                  <Filter className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t.filterBtn}</span>
+                  {activeFilterCount > 0 && (
+                    <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--brand)] text-white text-[11px] font-semibold leading-none tabular-nums shrink-0">
+                      {activeFilterCount}
+                    </span>
+                  )}
+                </button>
+
+                {activeFilterCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStatusFilter('all')
+                      setCategoryFilter('all')
+                      setKeyword('')
+                      setMobileFilterOpen(false)
+                    }}
+                    className="h-9 md:h-8 px-3 rounded-full text-xs font-medium text-[var(--primary-text)] bg-[var(--block)] ann-hover-fill whitespace-nowrap shrink-0"
+                  >
+                    {t.resetFilter}
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* Filter Strip */}
@@ -567,7 +630,7 @@ export function AnnouncementsWorkbench() {
                 mobileFilterOpen ? 'flex' : 'hidden lg:flex'
               } flex-wrap items-center justify-between gap-2 rounded-2xl bg-[var(--block)] p-3`}
             >
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-2">
                 {statusPills.map((pill) => (
                   <button
                     key={pill.id}
@@ -576,7 +639,7 @@ export function AnnouncementsWorkbench() {
                       setStatusFilter(pill.id)
                       setMobileFilterOpen(false)
                     }}
-                    className={`h-7 px-2.5 rounded-full text-xs font-medium transition-colors inline-flex items-center justify-center gap-1.5 ${
+                    className={`h-9 md:h-8 px-3 rounded-full text-xs font-medium transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 ${
                       statusFilter === pill.id
                         ? 'bg-[var(--brand)] text-white'
                         : 'bg-[var(--fill)] text-[var(--text-2)] ann-hover-fill'
@@ -598,7 +661,7 @@ export function AnnouncementsWorkbench() {
                 ))}
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="hidden lg:flex items-center gap-2 shrink-0">
                 <AppSelect
                   variant="pill"
                   value={categoryFilter}
@@ -614,7 +677,6 @@ export function AnnouncementsWorkbench() {
                     })),
                   ]}
                   aria-label={t.allCategories}
-                  className="min-w-[112px]"
                 />
 
                 {activeFilterCount > 0 && (
@@ -626,7 +688,7 @@ export function AnnouncementsWorkbench() {
                       setKeyword('')
                       setMobileFilterOpen(false)
                     }}
-                    className="h-8 px-2.5 rounded-lg text-xs text-[var(--primary-text)] ann-hover-fill"
+                    className="h-8 px-3 rounded-full text-xs font-medium text-[var(--primary-text)] ann-hover-fill whitespace-nowrap shrink-0"
                   >
                     {t.resetFilter}
                   </button>
@@ -668,6 +730,13 @@ export function AnnouncementsWorkbench() {
                       item.status === 'published' &&
                       item.requireAck &&
                       !item.myReceipt.ackedAt
+                    const isAcked =
+                      item.requireAck && Boolean(item.myReceipt.ackedAt)
+                    const hasLeftTags =
+                      item.isPinned ||
+                      Boolean(item.categoryName) ||
+                      item.status !== 'published' ||
+                      item.publicEnabled
                     return (
                       <div
                         key={item.id}
@@ -675,50 +744,42 @@ export function AnnouncementsWorkbench() {
                         className="px-5 py-4 cursor-pointer ann-hover-fill transition-colors flex items-start justify-between gap-4"
                       >
                         <div className="min-w-0 flex-1 space-y-1.5">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {item.isPinned && (
-                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[var(--warning-soft)] text-[var(--warning-text)] text-[11px] font-medium">
-                                <Pin className="w-3 h-3" />
-                                {t.pinned}
-                              </span>
-                            )}
-                            {item.categoryName && (
-                              <span
-                                className="px-1.5 py-0.5 rounded text-[11px] font-medium"
-                                style={{
-                                  backgroundColor: `${item.categoryColor || '#84c56a'}22`,
-                                  color: item.categoryColor || 'var(--primary-text)',
-                                }}
-                              >
-                                {item.categoryName}
-                              </span>
-                            )}
-                            {item.status !== 'published' && (
-                              <span
-                                className={`px-1.5 py-0.5 rounded text-[11px] font-medium ${st.cls}`}
-                              >
-                                {st.text}
-                              </span>
-                            )}
-                            {needsAck && (
-                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[var(--danger-soft)] text-[var(--danger-text)] text-[11px] font-semibold">
-                                <ShieldCheck className="w-3 h-3" />
-                                {t.unreadAck}
-                              </span>
-                            )}
-                            {item.requireAck && item.myReceipt.ackedAt && (
-                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[var(--primary-soft)] text-[var(--primary-text)] text-[11px] font-medium">
-                                <CheckCircle2 className="w-3 h-3" />
-                                {t.acked}
-                              </span>
-                            )}
-                            {item.publicEnabled && (
-                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[var(--info-soft)] text-[var(--info-text)] text-[11px] font-medium">
-                                <Globe className="w-3 h-3" />
-                                {t.publicBadge}
-                              </span>
-                            )}
-                          </div>
+                          {hasLeftTags && (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {item.isPinned && (
+                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[var(--warning-soft)] text-[var(--warning-text)] text-[11px] font-medium">
+                                  <Pin className="w-3 h-3" />
+                                  {t.pinned}
+                                </span>
+                              )}
+                              {item.categoryName && (
+                                <span
+                                  className="px-1.5 py-0.5 rounded text-[11px] font-medium"
+                                  style={{
+                                    backgroundColor: `${item.categoryColor || '#84c56a'}22`,
+                                    color:
+                                      item.categoryColor ||
+                                      'var(--primary-text)',
+                                  }}
+                                >
+                                  {item.categoryName}
+                                </span>
+                              )}
+                              {item.status !== 'published' && (
+                                <span
+                                  className={`px-1.5 py-0.5 rounded text-[11px] font-medium ${st.cls}`}
+                                >
+                                  {st.text}
+                                </span>
+                              )}
+                              {item.publicEnabled && (
+                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[var(--info-soft)] text-[var(--info-text)] text-[11px] font-medium">
+                                  <Globe className="w-3 h-3" />
+                                  {t.publicBadge}
+                                </span>
+                              )}
+                            </div>
+                          )}
 
                           <h3 className="text-[15px] font-semibold leading-snug truncate">
                             {item.title}
@@ -747,8 +808,22 @@ export function AnnouncementsWorkbench() {
                           </div>
                         </div>
 
-                        <div className="flex flex-col items-end gap-2 shrink-0 text-xs text-[var(--text-3)]">
-                          <div className="flex items-center gap-3">
+                        <div className="flex flex-col items-end justify-between self-stretch gap-2 shrink-0 text-xs text-[var(--text-3)]">
+                          <div>
+                            {needsAck ? (
+                              <span className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full bg-[var(--danger)] text-white text-[11px] font-semibold leading-none tracking-wide shadow-[0_1px_2px_rgba(240,74,74,0.28)] whitespace-nowrap shrink-0">
+                                <span className="w-1.5 h-1.5 rounded-full bg-white shrink-0" />
+                                {t.unreadAck}
+                              </span>
+                            ) : isAcked ? (
+                              <span className="inline-flex items-center gap-1 h-6 px-2.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary-text)] text-[11px] font-medium leading-none whitespace-nowrap shrink-0">
+                                <Check className="w-3 h-3 shrink-0" />
+                                {t.acked}
+                              </span>
+                            ) : null}
+                          </div>
+
+                          <div className="flex items-center gap-3 mt-auto">
                             <span className="inline-flex items-center gap-1">
                               <Eye className="w-3.5 h-3.5" />
                               {item.viewCount}
@@ -781,50 +856,71 @@ export function AnnouncementsWorkbench() {
                       item.status === 'published' &&
                       item.requireAck &&
                       !item.myReceipt.ackedAt
+                    const isAcked =
+                      item.requireAck && Boolean(item.myReceipt.ackedAt)
+                    const hasTopRow =
+                      item.isPinned ||
+                      Boolean(item.categoryName) ||
+                      item.status !== 'published' ||
+                      item.publicEnabled ||
+                      needsAck ||
+                      isAcked
                     return (
                       <div
                         key={item.id}
                         onClick={() => setDetailId(item.id)}
                         className="rounded-2xl bg-[var(--block)] p-4 space-y-2 active:opacity-90"
                       >
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {item.isPinned && (
-                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[var(--warning-soft)] text-[var(--warning-text)] text-[11px] font-medium">
-                              <Pin className="w-3 h-3" />
-                              {t.pinned}
-                            </span>
-                          )}
-                          {item.categoryName && (
-                            <span
-                              className="px-1.5 py-0.5 rounded text-[11px] font-medium"
-                              style={{
-                                backgroundColor: `${item.categoryColor || '#84c56a'}22`,
-                                color: item.categoryColor || 'var(--primary-text)',
-                              }}
-                            >
-                              {item.categoryName}
-                            </span>
-                          )}
-                          {item.status !== 'published' && (
-                            <span
-                              className={`px-1.5 py-0.5 rounded text-[11px] font-medium ${st.cls}`}
-                            >
-                              {st.text}
-                            </span>
-                          )}
-                          {needsAck && (
-                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[var(--danger-soft)] text-[var(--danger-text)] text-[11px] font-semibold">
-                              <ShieldCheck className="w-3 h-3" />
-                              {t.unreadAck}
-                            </span>
-                          )}
-                          {item.requireAck && item.myReceipt.ackedAt && (
-                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[var(--primary-soft)] text-[var(--primary-text)] text-[11px] font-medium">
-                              <CheckCircle2 className="w-3 h-3" />
-                              {t.acked}
-                            </span>
-                          )}
-                        </div>
+                        {hasTopRow && (
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
+                              {item.isPinned && (
+                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[var(--warning-soft)] text-[var(--warning-text)] text-[11px] font-medium">
+                                  <Pin className="w-3 h-3" />
+                                  {t.pinned}
+                                </span>
+                              )}
+                              {item.categoryName && (
+                                <span
+                                  className="px-1.5 py-0.5 rounded text-[11px] font-medium"
+                                  style={{
+                                    backgroundColor: `${item.categoryColor || '#84c56a'}22`,
+                                    color:
+                                      item.categoryColor ||
+                                      'var(--primary-text)',
+                                  }}
+                                >
+                                  {item.categoryName}
+                                </span>
+                              )}
+                              {item.status !== 'published' && (
+                                <span
+                                  className={`px-1.5 py-0.5 rounded text-[11px] font-medium ${st.cls}`}
+                                >
+                                  {st.text}
+                                </span>
+                              )}
+                              {item.publicEnabled && (
+                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[var(--info-soft)] text-[var(--info-text)] text-[11px] font-medium">
+                                  <Globe className="w-3 h-3" />
+                                  {t.publicBadge}
+                                </span>
+                              )}
+                            </div>
+
+                            {needsAck ? (
+                              <span className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full bg-[var(--danger)] text-white text-[11px] font-semibold leading-none tracking-wide shadow-[0_1px_2px_rgba(240,74,74,0.28)] whitespace-nowrap shrink-0">
+                                <span className="w-1.5 h-1.5 rounded-full bg-white shrink-0" />
+                                {t.unreadAck}
+                              </span>
+                            ) : isAcked ? (
+                              <span className="inline-flex items-center gap-1 h-6 px-2.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary-text)] text-[11px] font-medium leading-none whitespace-nowrap shrink-0">
+                                <Check className="w-3 h-3 shrink-0" />
+                                {t.acked}
+                              </span>
+                            ) : null}
+                          </div>
+                        )}
 
                         <h3 className="text-[15px] font-semibold leading-snug break-words">
                           {item.title}
